@@ -1,0 +1,31 @@
+# DoXA 백로그 (모의 Jira: DOXA-x)
+
+15개 Phase를 Sprint 단위로 진행한다. 사용자가 **"다음"**이라고 하면 다음 Sprint로 넘어간다.
+
+## Sprint → Phase 매핑
+| Sprint | Phase | 산출물 |
+|---|---|---|
+| **1 (완료 중)** | 1 | 기획·아키텍처·스택·폴더구조·Git·러너블 스캐폴드(/health) |
+| 2 | 2,3 | 샘플 문서 수집 + Parser(PDF/DOCX/PPTX/XLSX) + 메타데이터 |
+| 3 | 4 | OCR(Tesseract 추상화·이미지/PDF이미지·표 후처리) |
+| 4 | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(문단/토큰/슬라이딩) |
+| 5 | 7,8 | Embedding(BGE-M3) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
+| 6 | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
+| 7 | 10 | RAG(retrieve → prompt → Ollama → answer) |
+| 8 | 11 | Streamlit UI(업로드·검색·AI답변·미리보기) |
+| 9 | 12,13 | Docker Compose 전체 + Logging/Monitoring |
+| 10 | 14,15 | 성능개선(bulk/cache/async/parallel OCR) + README 마감 |
+
+## Sprint 1 티켓
+- **DOXA-1** feat(api): 앱 팩토리 + `/health` 엔드포인트
+- **DOXA-2** feat(core): pydantic-settings 설정 · 로깅 · 예외 계층
+- **DOXA-3** chore: 저장소 스캐폴드(requirements, .gitignore, .env.example, docker)
+- **DOXA-4** docs: 아키텍처 · ADR-0001 · 백로그
+- **DOXA-5** test: `/health` pytest
+
+## Definition of Done (매 Sprint 공통)
+- [ ] 타입 힌트 + Pydantic 경계 계약
+- [ ] 로깅 · 예외 처리
+- [ ] pytest 통과
+- [ ] 문서/README 갱신
+- [ ] Conventional Commit + PR(리뷰 코멘트)

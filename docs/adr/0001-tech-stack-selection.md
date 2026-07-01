@@ -1,0 +1,22 @@
+# ADR-0001: 기술 스택 선정
+
+- 상태: 채택(Accepted)
+- 일자: 2026-07-01
+- 맥락: 개인 포트폴리오 성격의 엔터프라이즈 문서 검색(RAG) 시스템. **비용 0**, 입문자
+  진입장벽, 한국어 문서 품질, 온프레미스(데이터 외부 유출 0) 스토리를 동시에 만족해야 함.
+
+## 결정
+
+| 영역 | 선택 | 대안 | 근거 |
+|---|---|---|---|
+| LLM(RAG) | **Ollama(로컬)** 기본, `LLMProvider` 뒤 OpenAI 선택 | OpenAI 단독 | 비용 0·데이터 외부유출 0. GPU 없어도 Mac Metal/CPU로 데모 가능. 리뷰어가 API 키 없이 실행. |
+| 임베딩 | **BGE-M3(sentence-transformers, 로컬)** | OpenAI Embedding | 한국어 강함, dense+sparse 하이브리드 한 모델, 무료. |
+| OCR | **Tesseract(kor)** 기본, `OCREngine` 뒤 PaddleOCR 선택 | PaddleOCR 단독 | 이미 설치·무료·입문 난이도 낮음. 표 인식이 필요해지는 Phase 4에서 PaddleOCR로 교체. |
+| 검색엔진 | **Elasticsearch 8.x**(단일노드·security off, 로컬 docker) | OpenSearch | BM25+kNN 하이브리드, 자료 풍부, 무료 로컬 실행. |
+| 패키징 | **requirements.txt**(런타임/개발 분리) | poetry/uv | 기존 프로젝트 관례 일치, lock/editable install 불필요. |
+| 아키텍처 | 실용적 레이어드(포트-어댑터는 교체점 2개↑에만) | 정통 Clean Arch 전 계층 | 학습 가치는 살리되 투기적 추상화(YAGNI) 배제. |
+
+## 결과
+- 장점: 전 구간 무료·로컬 실행, 한국어 품질, 온프레미스 서사, 낮은 진입장벽.
+- 트레이드오프: 로컬 LLM/임베딩은 대형 상용 대비 품질·속도 열위 → 인터페이스로 교체 여지 확보.
+- 되돌리기: 각 어댑터가 ABC 뒤에 있으므로 OpenAI/PaddleOCR 전환은 구현 1개 추가로 가능.

@@ -1,0 +1,4 @@
+# 개발/테스트 의존성 (런타임 포함)
+-r requirements.txt
+pytest>=8.0.0
+httpx>=0.27.0   # fastapi TestClient 가 요구

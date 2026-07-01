@@ -1,0 +1,113 @@
+# 🔎 DoXA — Enterprise AI Search
+
+사내 문서(PDF · Word · PPT · Excel · 이미지)를 업로드하면 **OCR · 파싱 · 임베딩**을 거쳐
+**검색 + AI(RAG) 답변**을 제공하는 엔터프라이즈 문서 검색 시스템.
+
+> 📌 개인 포트폴리오 프로젝트 · **전 구간 로컬/무료(비용 0)** · 온프레미스(데이터 외부 유출 0) 지향.
+
+---
+
+## 🎯 왜 이 프로젝트인가 (학습 동기)
+Python 자동화·Streamlit 경험은 있지만 **OCR · Elasticsearch · Document Parser · RAG**는
+직접 다뤄본 적이 없었다. 이 네 가지는 실무 엔터프라이즈 검색 시스템의 핵심인데, 튜토리얼만으로는
+"왜 이렇게 설계하는지"가 잡히지 않았다.
+
+그래서 사내 문서검색 **실제 사내 문서 검색 프로젝트를 처음부터 끝까지** 만들어 보며 배운다:
+
+| 배우려는 것 | 이 프로젝트에서 다루는 방식 |
+|---|---|
+| **Document Parser** | 포맷별(PDF/DOCX/PPTX/XLSX) 파서를 인터페이스로 추상화 |
+| **OCR** | 이미지/스캔 PDF에서 텍스트·표 추출, 후처리 |
+| **Elasticsearch** | 인덱스 매핑, BM25 + 벡터 하이브리드 검색 |
+| **RAG** | 검색 → Top-K → 프롬프트 → LLM → 근거 있는 답변 |
+| **실무 엔지니어링** | Clean Architecture, 타입/Pydantic, 로깅, 테스트, Docker, CI |
+
+각 단계를 **Sprint 단위**로 진행하며, 개념 → 설계 → 구현 → 리뷰 → 테스트 → 회고 순으로 기록한다.
+
+---
+
+## 🧩 어떤 프로젝트인가 (개요)
+문서를 넣으면 검색 가능한 상태로 만드는 **색인 파이프라인**과, 질문에 근거를 들어 답하는
+**RAG 질의 파이프라인** 두 축으로 구성된다.
+
+```mermaid
+flowchart LR
+    U[👤 사용자] --> ST[Streamlit]
+    ST --> API[FastAPI]
+
+    subgraph Ingest["📥 색인 파이프라인"]
+      direction TB
+      P[Parser] --> O[OCR] --> C[Text Cleaning] --> CH[Chunking] --> E[Embedding · BGE-M3] --> ES[(Elasticsearch)]
+    end
+
+    subgraph Query["💬 질의 · RAG"]
+      direction TB
+      R[Top-K Retrieval<br/>BM25 + Vector] --> PR[Prompt] --> LLM[LLM · Ollama] --> A[AI Answer]
+    end
+
+    API --> Ingest
+    API --> R
+    ES --> R
+    A --> ST
+```
+
+## 🔁 개발 워크플로우
+```mermaid
+flowchart LR
+    A[Sprint 목표] --> B[개념·설계] --> C[구현] --> D[코드 리뷰] --> E[테스트]
+    E --> F{통과?}
+    F -- No --> C
+    F -- Yes --> G[회고] --> H[Sprint 종료 커밋] --> A
+```
+- 브랜치: `main` 직접 커밋(개인 프로젝트) · **Sprint/Phase 종료 시 1 커밋**
+- 커밋 규칙: 제목 영문 / 본문 국문
+- 매 Sprint: ① 목표 ② 기술 ③ 구조 ④ 구현 ⑤ 리뷰 ⑥ 리팩토링 ⑦ 테스트 ⑧ 실무주의 ⑨ 면접Q ⑩ 회고
+
+---
+
+## 📊 진행 상황
+| Sprint | Phase | 내용 | 상태 |
+|:---:|:---:|---|:---:|
+| **1** | 1 | 기획 · 아키텍처 · 스택 · 스캐폴드(/health) | ✅ 완료 |
+| 2 | 2·3 | 샘플 문서 + Parser 4종 + 메타데이터 | ⬜ 예정 |
+| 3 | 4 | OCR(Tesseract·이미지/PDF·표 후처리) | ⬜ 예정 |
+| 4 | 5·6 | 텍스트 전처리 + Chunking | ⬜ 예정 |
+| 5 | 7·8 | Embedding(BGE-M3) + Elasticsearch | ⬜ 예정 |
+| 6 | 9 | FastAPI 통합(upload/search/document) | ⬜ 예정 |
+| 7 | 10 | RAG(retrieve → prompt → LLM → answer) | ⬜ 예정 |
+| 8 | 11 | Streamlit UI | ⬜ 예정 |
+| 9 | 12·13 | Docker Compose 전체 + 로깅/모니터링 | ⬜ 예정 |
+| 10 | 14·15 | 성능 개선 + README 마감 | ⬜ 예정 |
+
+> 상세 백로그: [docs/backlog.md](docs/backlog.md)
+
+---
+
+## 🧰 기술 스택
+Python 3.11 · FastAPI · Streamlit · Elasticsearch 8.x · PyMuPDF/pdfplumber ·
+python-docx/pptx · openpyxl · Tesseract(→PaddleOCR) · SentenceTransformers(BGE-M3) ·
+Ollama(→OpenAI 선택) · Docker
+
+선정 근거: [docs/adr/0001-tech-stack-selection.md](docs/adr/0001-tech-stack-selection.md) ·
+아키텍처 상세: [docs/architecture.md](docs/architecture.md)
+
+## 🚀 실행 (현재: Sprint 1 스캐폴드)
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+
+pytest                              # 테스트
+uvicorn doxa.main:app --reload      # http://localhost:8000/health , /docs
+
+docker compose up --build api       # (선택) Docker 실행
+```
+
+## 📁 구조
+```
+doxa/            # 애플리케이션 패키지
+  api/           # FastAPI 라우터 · 앱 팩토리
+  core/          # 설정 · 로깅 · 예외 (cross-cutting)
+  schemas/       # Pydantic 경계 계약
+docs/            # 아키텍처 · ADR · 백로그
+tests/           # pytest
+```

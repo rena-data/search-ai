@@ -1,0 +1,13 @@
+# Sprint 1: API 서비스만.
+# Elasticsearch / Streamlit 은 이후 Sprint(Phase 8 / 11 / 12)에서 서비스로 추가한다.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DOXA_APP_ENV: local
+      DOXA_LOG_LEVEL: INFO
+    restart: unless-stopped

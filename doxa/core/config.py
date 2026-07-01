@@ -1,0 +1,45 @@
+"""애플리케이션 설정 — pydantic-settings 기반 12-factor 설정 로딩.
+
+환경변수(`DOXA_` 접두사) 또는 `.env` 파일에서 값을 읽어 **타입 검증**한다.
+`get_settings()`는 ``@lru_cache``로 캐시되어 앱 전역에서 단일 인스턴스를 공유한다(싱글턴).
+왜 pydantic-settings인가: 오타/타입 오류를 부팅 시점에 잡고, 설정을 코드가 아닌
+환경으로 밀어내(12-factor) 로컬/도커/운영을 같은 이미지로 돌릴 수 있기 때문.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """환경 기반 애플리케이션 설정."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="DOXA_",
+        extra="ignore",
+    )
+
+    # --- 앱 기본 ---
+    app_name: str = "DoXA Enterprise AI Search"
+    app_env: Literal["local", "dev", "prod"] = "local"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    # --- CORS (개발용 기본 allowlist: Streamlit 기본 포트) ---
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:8501"])
+
+    # --- 외부 의존성 (이후 Sprint에서 실제 사용, 지금은 계약만) ---
+    es_url: str = "http://localhost:9200"
+    ollama_host: str = "http://localhost:11434"
+    embedding_model: str = "BAAI/bge-m3"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """캐시된 설정 싱글턴을 반환한다."""
+    return Settings()
