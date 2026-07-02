@@ -69,7 +69,7 @@ flowchart LR
 | Sprint | Phase | 내용 | 상태 |
 |:---:|:---:|---|:---:|
 | **1** | 1 | 기획 · 아키텍처 · 스택 · 스캐폴드(/health) | ✅ 완료 |
-| 2 | 2·3 | 샘플 문서 + Parser 4종 + 메타데이터 | ⬜ 예정 |
+| **2** | 2·3 | 샘플 생성기 + Parser 4종(PDF/DOCX/PPTX/XLSX) + 메타데이터 | ✅ 완료 |
 | 3 | 4 | OCR(Tesseract·이미지/PDF·표 후처리) | ⬜ 예정 |
 | 4 | 5·6 | 텍스트 전처리 + Chunking | ⬜ 예정 |
 | 5 | 7·8 | Embedding(BGE-M3) + Elasticsearch | ⬜ 예정 |
@@ -97,6 +97,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 
 pytest                              # 테스트
+python scripts/generate_samples.py  # data/samples/ 에 포맷별 샘플 생성(파서 확인용)
 uvicorn doxa.main:app --reload      # http://localhost:8000/health , /docs
 
 docker compose up --build api       # (선택) Docker 실행
@@ -108,6 +109,9 @@ doxa/            # 애플리케이션 패키지
   api/           # FastAPI 라우터 · 앱 팩토리
   core/          # 설정 · 로깅 · 예외 (cross-cutting)
   schemas/       # Pydantic 경계 계약
+  domain/        # 핵심 모델 (ParsedDocument)
+  parsers/       # 포맷별 파서 4종 + 레지스트리
+scripts/         # 샘플 문서 생성기
 docs/            # 아키텍처 · ADR · 백로그
 tests/           # pytest
 ```

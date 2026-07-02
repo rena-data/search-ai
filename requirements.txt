@@ -1,8 +1,16 @@
-# DoXA 런타임 의존성 — Sprint 1(웹 계층)만.
-# 무거운 의존성(elasticsearch, sentence-transformers, pymupdf, pytesseract 등)은
+# DoXA 런타임 의존성.
+# 무거운 의존성(elasticsearch, sentence-transformers, pytesseract 등)은
 # 실제로 쓰는 Sprint에서 추가한다(YAGNI).
+
+# --- 웹 계층 (Sprint 1) ---
 fastapi>=0.115.0
 uvicorn[standard]>=0.34.0
 pydantic>=2.9.0
 pydantic-settings>=2.5.0
 python-dotenv>=1.0.0
+
+# --- 문서 파서 (Sprint 2) ---
+pymupdf>=1.24.0        # PDF (import fitz)
+python-docx>=1.1.0     # DOCX
+python-pptx>=1.0.0     # PPTX
+openpyxl>=3.1.0        # XLSX

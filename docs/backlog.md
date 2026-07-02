@@ -5,8 +5,8 @@
 ## Sprint → Phase 매핑
 | Sprint | Phase | 산출물 |
 |---|---|---|
-| **1 (완료 중)** | 1 | 기획·아키텍처·스택·폴더구조·Git·러너블 스캐폴드(/health) |
-| 2 | 2,3 | 샘플 문서 수집 + Parser(PDF/DOCX/PPTX/XLSX) + 메타데이터 |
+| **1 ✅** | 1 | 기획·아키텍처·스택·폴더구조·Git·러너블 스캐폴드(/health) |
+| **2 ✅** | 2,3 | 샘플 생성기 + Parser(PDF/DOCX/PPTX/XLSX) + 메타데이터 |
 | 3 | 4 | OCR(Tesseract 추상화·이미지/PDF이미지·표 후처리) |
 | 4 | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(문단/토큰/슬라이딩) |
 | 5 | 7,8 | Embedding(BGE-M3) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
@@ -22,6 +22,13 @@
 - **DOXA-3** chore: 저장소 스캐폴드(requirements, .gitignore, .env.example, docker)
 - **DOXA-4** docs: 아키텍처 · ADR-0001 · 백로그
 - **DOXA-5** test: `/health` pytest
+
+## Sprint 2 티켓
+- **DOXA-6** feat(domain): 파싱 표준 모델 `ParsedDocument`
+- **DOXA-7** feat(parsers): Parser 포트(ABC) + 레지스트리(확장자 라우팅)
+- **DOXA-8** feat(parsers): PDF/DOCX/PPTX/XLSX 파서 + 메타데이터(파일명·생성일·페이지·본문)
+- **DOXA-9** chore(scripts): 포맷별 샘플 문서 생성기
+- **DOXA-10** test: 파서 4종 + 미지원 포맷 예외
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약
