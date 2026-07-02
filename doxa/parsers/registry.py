@@ -39,8 +39,3 @@ def parse_document(path: str | Path) -> ParsedDocument:
     """경로의 문서를 파싱해 표준 ParsedDocument 로 반환한다."""
     path = Path(path)
     return get_parser(path).parse(path)
-
-
-def supported_suffixes() -> list[str]:
-    """지원하는 확장자 목록."""
-    return [s for parser in _PARSERS for s in parser.suffixes]

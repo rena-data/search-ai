@@ -20,8 +20,3 @@ class ParsedDocument(BaseModel):
     page_count: int                       # 페이지/슬라이드/시트 수
     pages: list[str] = Field(default_factory=list)  # 페이지별 본문(청킹에서 활용)
     text: str                             # 전체 본문(pages를 합친 것)
-
-    @property
-    def char_count(self) -> int:
-        """전체 본문 글자 수."""
-        return len(self.text)
