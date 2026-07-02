@@ -12,7 +12,7 @@ from pathlib import Path
 from docx import Document
 
 from doxa.core.exceptions import ParserError
-from doxa.domain.document import ParsedDocument
+from doxa.models.document import ParsedDocument
 from doxa.parsers.base import Parser, fs_created_at
 
 
@@ -33,7 +33,7 @@ class DocxParser(Parser):
             filename=path.name,
             filetype="docx",
             created_at=created or fs_created_at(path),
-            page_count=1,  # ponytail: Word는 페이지 수 미저장 → 1. 렌더링 기반 산출은 과함.
+            page_count=1,  # ponytail: Word는 페이지 수 미저장 → 1. 페이지 단위 검색이 필요해지면 headless 렌더링으로 산출.
             pages=[text],
             text=text,
         )

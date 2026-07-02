@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from doxa.core.exceptions import ParserError
-from doxa.domain.document import ParsedDocument
+from doxa.models.document import ParsedDocument
 from doxa.parsers.base import Parser
 from doxa.parsers.docx import DocxParser
 from doxa.parsers.pdf import PdfParser

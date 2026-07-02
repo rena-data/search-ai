@@ -109,7 +109,7 @@ doxa/            # 애플리케이션 패키지
   api/           # FastAPI 라우터 · 앱 팩토리
   core/          # 설정 · 로깅 · 예외 (cross-cutting)
   schemas/       # Pydantic 경계 계약
-  domain/        # 핵심 모델 (ParsedDocument)
+  models/        # 핵심 모델/엔티티 (ParsedDocument)
   parsers/       # 포맷별 파서 4종 + 레지스트리
 scripts/         # 샘플 문서 생성기
 docs/            # 아키텍처 · ADR · 백로그

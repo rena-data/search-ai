@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from pathlib import Path
 
-from doxa.domain.document import ParsedDocument
+from doxa.models.document import ParsedDocument
 
 
 class Parser(ABC):
@@ -35,7 +35,7 @@ def fs_created_at(path: Path) -> datetime:
     macOS는 생성시각(st_birthtime)을, 그 외는 수정시각(st_mtime)을 쓴다.
     """
     st = path.stat()
-    # ponytail: birthtime 없는 OS(리눅스)는 mtime 로 근사. 정확한 생성일은 OS별 상이.
+    # ponytail: birthtime 없는 OS는 mtime 근사. 생성일이 검색 필터/정렬에 쓰이면 그때 정확도 보강.
     ts = getattr(st, "st_birthtime", st.st_mtime)
     return datetime.fromtimestamp(ts)
 

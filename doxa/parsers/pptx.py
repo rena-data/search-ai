@@ -10,7 +10,7 @@ from pathlib import Path
 from pptx import Presentation
 
 from doxa.core.exceptions import ParserError
-from doxa.domain.document import ParsedDocument
+from doxa.models.document import ParsedDocument
 from doxa.parsers.base import Parser, fs_created_at
 
 

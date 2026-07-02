@@ -11,7 +11,7 @@ from pathlib import Path
 import fitz  # PyMuPDF
 
 from doxa.core.exceptions import ParserError
-from doxa.domain.document import ParsedDocument
+from doxa.models.document import ParsedDocument
 from doxa.parsers.base import Parser, fs_created_at, parse_pdf_date
 
 
