@@ -65,6 +65,50 @@ def make_pdf(path: Path, text: str = PDF_SAMPLE_TEXT) -> Path:
     return path
 
 
+def _load_font(size: int):
+    from PIL import ImageFont
+
+    for candidate in (
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/Library/Fonts/Arial Unicode.ttf",
+        "/System/Library/Fonts/Helvetica.ttc",
+    ):
+        try:
+            return ImageFont.truetype(candidate, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
+def _text_image(text: str, size: tuple[int, int] = (700, 220)):
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", size, "white")
+    ImageDraw.Draw(img).text((20, 70), text, fill="black", font=_load_font(48))
+    return img
+
+
+def make_image(path: Path, text: str = "OCR TEST 2024") -> Path:
+    _text_image(text).save(str(path))
+    return path
+
+
+def make_scanned_pdf(path: Path, text: str = "SCANNED OCR 2024") -> Path:
+    """텍스트 레이어 없이 이미지만 있는 PDF(=스캔본 흉내)를 생성한다."""
+    import io
+
+    import fitz
+
+    buf = io.BytesIO()
+    _text_image(text).save(buf, format="PNG")
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_image(page.rect, stream=buf.getvalue())
+    doc.save(str(path))
+    doc.close()
+    return path
+
+
 if __name__ == "__main__":
     out = Path("data/samples")
     out.mkdir(parents=True, exist_ok=True)
@@ -72,4 +116,6 @@ if __name__ == "__main__":
     make_docx(out / "sample.docx")
     make_pptx(out / "sample.pptx")
     make_xlsx(out / "sample.xlsx")
-    print(f"샘플 생성 완료 → {out}/  (pdf, docx, pptx, xlsx)")
+    make_image(out / "sample.png")
+    make_scanned_pdf(out / "scanned.pdf")
+    print(f"샘플 생성 완료 → {out}/  (pdf, docx, pptx, xlsx, png, scanned-pdf)")

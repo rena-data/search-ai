@@ -7,7 +7,7 @@
 |---|---|---|
 | **1 ✅** | 1 | 기획·아키텍처·스택·폴더구조·Git·러너블 스캐폴드(/health) |
 | **2 ✅** | 2,3 | 샘플 생성기 + Parser(PDF/DOCX/PPTX/XLSX) + 메타데이터 |
-| 3 | 4 | OCR(Tesseract 추상화·이미지/PDF이미지·표 후처리) |
+| **3 ✅** | 4 | OCR(Tesseract 추상화·이미지/스캔PDF 폴백·후처리) |
 | 4 | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(문단/토큰/슬라이딩) |
 | 5 | 7,8 | Embedding(BGE-M3) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
 | 6 | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
@@ -29,6 +29,12 @@
 - **DOXA-8** feat(parsers): PDF/DOCX/PPTX/XLSX 파서 + 메타데이터(파일명·생성일·페이지·본문)
 - **DOXA-9** chore(scripts): 포맷별 샘플 문서 생성기
 - **DOXA-10** test: 파서 4종 + 미지원 포맷 예외
+
+## Sprint 3 티켓
+- **DOXA-11** feat(ocr): OCREngine 포트(ABC) + Tesseract 구현(언어팩 자동 폴백)
+- **DOXA-12** feat(ocr): OCR 후처리(공백/빈 줄 정리)
+- **DOXA-13** feat(parsers): 이미지 파서 + 스캔 PDF의 OCR 폴백
+- **DOXA-14** test: 이미지 OCR·스캔 PDF 폴백·후처리
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약

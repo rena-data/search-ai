@@ -10,7 +10,11 @@ pydantic-settings>=2.5.0
 python-dotenv>=1.0.0
 
 # --- 문서 파서 (Sprint 2) ---
-pymupdf>=1.24.0        # PDF (import fitz)
+pymupdf>=1.24.0        # PDF (import fitz) — 스캔 PDF 페이지 렌더링에도 사용
 python-docx>=1.1.0     # DOCX
 python-pptx>=1.0.0     # PPTX
 openpyxl>=3.1.0        # XLSX
+
+# --- OCR (Sprint 3) — 시스템에 tesseract 바이너리 + 언어팩(kor) 필요 ---
+pytesseract>=0.3.10    # tesseract 파이썬 래퍼
+Pillow>=10.0.0         # 이미지 처리
