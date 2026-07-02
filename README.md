@@ -71,7 +71,7 @@ flowchart LR
 | **1** | 1 | 기획 · 아키텍처 · 스택 · 스캐폴드(/health) | ✅ 완료 |
 | **2** | 2·3 | 샘플 생성기 + Parser 4종(PDF/DOCX/PPTX/XLSX) + 메타데이터 | ✅ 완료 |
 | **3** | 4 | OCR(Tesseract·이미지/스캔PDF·후처리) | ✅ 완료 |
-| 4 | 5·6 | 텍스트 전처리 + Chunking | ⬜ 예정 |
+| **4** | 5·6 | 텍스트 전처리 + Chunking(문단·슬라이딩 윈도우) | ✅ 완료 |
 | 5 | 7·8 | Embedding(BGE-M3) + Elasticsearch | ⬜ 예정 |
 | 6 | 9 | FastAPI 통합(upload/search/document) | ⬜ 예정 |
 | 7 | 10 | RAG(retrieve → prompt → LLM → answer) | ⬜ 예정 |
@@ -116,6 +116,8 @@ doxa/            # 애플리케이션 패키지
   models/        # 핵심 모델/엔티티 (ParsedDocument)
   parsers/       # 포맷별 파서 5종(PDF/DOCX/PPTX/XLSX/이미지) + 레지스트리
   ocr/           # OCR 엔진(Tesseract) + 후처리
+  preprocess.py  # 텍스트 정리(특수문자·공백·머리글/바닥글·중복·문단)
+  chunking.py    # 청킹(문단 기준·슬라이딩 윈도우)
 scripts/         # 샘플 문서 생성기
 docs/            # 아키텍처 · ADR · 백로그
 tests/           # pytest

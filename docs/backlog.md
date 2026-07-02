@@ -8,7 +8,7 @@
 | **1 ✅** | 1 | 기획·아키텍처·스택·폴더구조·Git·러너블 스캐폴드(/health) |
 | **2 ✅** | 2,3 | 샘플 생성기 + Parser(PDF/DOCX/PPTX/XLSX) + 메타데이터 |
 | **3 ✅** | 4 | OCR(Tesseract 추상화·이미지/스캔PDF 폴백·후처리) |
-| 4 | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(문단/토큰/슬라이딩) |
+| **4 ✅** | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(문단·슬라이딩) |
 | 5 | 7,8 | Embedding(BGE-M3) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
 | 6 | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
 | 7 | 10 | RAG(retrieve → prompt → Ollama → answer) |
@@ -35,6 +35,12 @@
 - **DOXA-12** feat(ocr): OCR 후처리(공백/빈 줄 정리)
 - **DOXA-13** feat(parsers): 이미지 파서 + 스캔 PDF의 OCR 폴백
 - **DOXA-14** test: 이미지 OCR·스캔 PDF 폴백·후처리
+
+## Sprint 4 티켓
+- **DOXA-15** feat(preprocess): 특수문자·공백·연속중복 정리, 문단 분리
+- **DOXA-16** feat(preprocess): 반복 머리글/바닥글 제거(페이지 빈도 기반)
+- **DOXA-17** feat(chunking): 문단 기준 + 슬라이딩 윈도우(overlap)
+- **DOXA-18** test: 전처리·청킹
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약
