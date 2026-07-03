@@ -22,6 +22,7 @@ import altair as alt
 import pandas as pd
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 
 st.set_page_config(page_title="DoXA 검색", page_icon="🔎", layout="wide")
 
@@ -213,10 +214,13 @@ def _restore_dialog() -> None:
         c1, c2 = st.columns([5, 1])
         c1.write(f"📄 {t['filename']}  ·  {len(t['texts'])}청크")
         if c2.button("↩️ 복구", key=f"rst_{i}", use_container_width=True):
-            requests.post(f"{API}/restore", json={"filename": t["filename"], "texts": t["texts"]})
-            st.session_state.trash = [x for j, x in enumerate(trash) if j != i]
-            st.toast(f"복구됨: {t['filename']}")
-            st.rerun()
+            r = requests.post(f"{API}/restore", json={"filename": t["filename"], "texts": t["texts"]})
+            if r.ok:
+                st.session_state.trash = [x for j, x in enumerate(trash) if j != i]
+                st.toast(f"복구됨: {t['filename']}")
+                st.rerun()
+            else:
+                st.error(f"복구 실패({r.status_code}) — 항목은 그대로 보관돼요.")
 
 
 def _ext(filename: str) -> str:
@@ -520,7 +524,8 @@ elif st.session_state.page == "do":
                     if c3.button("🗑️ 목록 삭제", key=f"del_{d['filename']}", help="삭제", use_container_width=True):
                         # 복구용으로 청크 텍스트를 세션에 보관한 뒤 삭제(최근 10건)
                         pr = requests.get(f"{API}/document/{quote(d['filename'], safe='/')}")
-                        if pr.ok:
+                        backed_up = pr.ok
+                        if backed_up:
                             texts = [c["text"] for c in pr.json()["chunks"]]
                             st.session_state.trash = (
                                 [{"filename": d["filename"], "texts": texts}]
@@ -529,7 +534,10 @@ elif st.session_state.page == "do":
                         requests.delete(f"{API}/document/{quote(d['filename'], safe='/')}")
                         if st.session_state.get("preview") == d["filename"]:
                             st.session_state.preview = None  # 미리보던 문서 삭제 시 닫기
-                        st.toast(f"삭제됨: {d['filename']} (복구 가능)")
+                        st.toast(
+                            f"삭제됨: {d['filename']}"
+                            + (" (복구 가능)" if backed_up else " (백업 실패 — 복구 불가)")
+                        )
                         st.rerun()
 
             # 복구 버튼 — 목록 박스 우측 하단에 항상 표시, 클릭 시 팝업(복구 리스트)
@@ -561,6 +569,12 @@ if st.session_state.chat_open:
         st.markdown(
             build_chat_html(st.session_state.chat_history, st.session_state.chat_pending),
             unsafe_allow_html=True,
+        )
+        components.html(  # 새 메시지가 오면 대화창을 자동으로 맨 아래로 스크롤
+            "<script>setTimeout(function(){"
+            "var d=window.parent.document.querySelector('.kk-msgs');"
+            "if(d){d.scrollTop=d.scrollHeight;}},60);</script>",
+            height=0,
         )
         with st.form("chat_form", clear_on_submit=True):
             c1, c2 = st.columns([4, 1])

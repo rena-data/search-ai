@@ -6,7 +6,15 @@ import urllib.request
 
 import pytest
 
-from doxa.services.rag import build_system
+from doxa.services.rag import _target_ext, build_system
+
+
+def test_target_ext_handles_negation():
+    # 'X 말고 Y' → 부정된 X 건너뛰고 Y
+    assert _target_ext("워드파일 말고 hwp한글 파일의 갯수") == "hwp"
+    assert _target_ext("엑셀 말고 csv 몇개") == "csv"
+    assert _target_ext(".md파일 몇개") == "md"
+    assert _target_ext("매출 알려줘") is None  # 확장자 언급 없음
 
 
 def test_build_system_uses_counts_not_filenames():

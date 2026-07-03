@@ -26,14 +26,32 @@ _EXT_WORDS = {
     "xlsx": ("xlsx", "엑셀", "excel"),
     "docx": ("docx", "워드", "word"),
     "pptx": ("pptx", "파워포인트"),
-    "hwp": ("hwp", "한글 파일", "아래아한글"),
+    "hwp": ("hwp", "한글 파일", "한글파일", "아래아한글"),
     "png": ("png", "jpg", "이미지", "사진", "그림"),
 }
 _COUNT_WORDS = ("몇", "개수", "갯수", "얼마나", "목록", "리스트", "어떤 파일", "무슨 파일")
+_NEG_WORDS = ("말고", "말구", "빼고", "제외", "아니라", "아니고")
 
 
 def _ext(name: str) -> str:
     return name.rsplit(".", 1)[-1].lower() if "." in name else ""
+
+
+def _target_ext(q: str) -> str | None:
+    """질문의 대상 확장자. 'X 말고 Y'는 부정된 X 제외, 'X에 …'(파일 속 내용 질문)는 대상 아님."""
+    chosen = []
+    for ext, words in _EXT_WORDS.items():
+        for w in words:
+            i = q.find(w)
+            if i == -1:
+                continue
+            after = q[i + len(w) : i + len(w) + 7]
+            negated = any(n in after for n in _NEG_WORDS)  # 'X 말고'
+            content = after[:1] == "에"  # 'X에/X에서 …' → 파일 속 내용
+            if not negated and not content:
+                chosen.append(ext)
+            break
+    return chosen[0] if chosen else None
 
 
 def _meta_answer(question: str, files: list[dict]) -> dict | None:
@@ -45,16 +63,16 @@ def _meta_answer(question: str, files: list[dict]) -> dict | None:
     q = question.lower()
     if not any(w in q for w in _COUNT_WORDS):
         return None
-    for ext, words in _EXT_WORDS.items():
-        if any(w in q for w in words):
-            named = [f for f in files if _ext(f["filename"]) == ext]
-            head = (
-                f"저장된 {ext} 파일은 총 {len(named)}개입니다."
-                if named
-                else f"저장된 {ext} 파일은 없습니다."
-            )
-            shown = [{"filename": f["filename"], "matches": f["chunk_count"]} for f in named[:20]]
-            return {"answer": head, "files": shown}
+    ext = _target_ext(q)
+    if ext and any(w in q for w in ("몇", "개수", "갯수")):  # 파일 '개수'를 물을 때만
+        named = [f for f in files if _ext(f["filename"]) == ext]
+        head = (
+            f"저장된 {ext} 파일은 총 {len(named)}개입니다."
+            if named
+            else f"저장된 {ext} 파일은 없습니다."
+        )
+        shown = [{"filename": f["filename"], "matches": f["chunk_count"]} for f in named[:20]]
+        return {"answer": head, "files": shown}
     if any(w in q for w in ("파일", "문서")):  # 확장자 없이 전체 개수
         dist = Counter(_ext(f["filename"]) for f in files)
         listed = ", ".join(f"{e or '기타'} {c}개" for e, c in dist.most_common())
