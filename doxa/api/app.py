@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from doxa import __version__
-from doxa.api.routes import health
+from doxa.api.routes import documents, health, search
 from doxa.core.config import get_settings
 from doxa.core.exceptions import register_exception_handlers
 from doxa.core.logging import setup_logging
@@ -32,4 +32,6 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(documents.router)
+    app.include_router(search.router)
     return app

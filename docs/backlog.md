@@ -10,7 +10,7 @@
 | **3 ✅** | 4 | OCR(Tesseract 추상화·이미지/스캔PDF 폴백·후처리) |
 | **4 ✅** | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(문단·슬라이딩) |
 | **5 ✅** | 7,8 | Embedding(ko-sroberta) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
-| 6 | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
+| **6 ✅** | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
 | 7 | 10 | RAG(retrieve → prompt → Ollama → answer) |
 | 8 | 11 | Streamlit UI(업로드·검색·AI답변·미리보기) |
 | 9 | 12,13 | Docker Compose 전체 + Logging/Monitoring |
@@ -49,6 +49,12 @@
 - **DOXA-22** feat(search): bulk 색인, BM25 검색, RRF 하이브리드, 문서 삭제
 - **DOXA-23** chore: docker-compose에 Elasticsearch 추가
 - **DOXA-24** test: 매핑·RRF·청크 유닛 + 임베딩(스킵가능) + ES 통합(스킵가능)
+
+## Sprint 6 티켓
+- **DOXA-25** feat(services): 업로드 색인 파이프라인(파싱→전처리→청킹→임베딩→색인) 오케스트레이션
+- **DOXA-26** feat(api): POST /upload (재업로드 시 기존 청크 교체)
+- **DOXA-27** feat(api): GET /search(bm25/hybrid), GET /document, DELETE /document
+- **DOXA-28** test: upload→search→document→delete 통합 + 미지원 포맷 422
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약

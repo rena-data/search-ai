@@ -88,6 +88,17 @@ def search_hybrid(
     return [by_id[i] for i in order[:size]]
 
 
+def get_document(client: Elasticsearch, name: str, filename: str, size: int = 100) -> list[dict]:
+    """특정 문서의 청크들을 순번대로 반환한다."""
+    resp = client.search(
+        index=name,
+        query={"term": {"filename": filename}},
+        sort=[{"index": "asc"}],
+        size=size,
+    )
+    return [_hit(h) for h in resp["hits"]["hits"]]
+
+
 def delete_document(client: Elasticsearch, name: str, filename: str) -> int:
     """특정 문서의 모든 청크를 삭제한다. 삭제 건수 반환."""
     resp = client.delete_by_query(

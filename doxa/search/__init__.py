@@ -4,6 +4,7 @@ from doxa.search.client import get_client
 from doxa.search.index import build_mapping, create_index, delete_index
 from doxa.search.store import (
     delete_document,
+    get_document,
     index_chunks,
     rrf_merge,
     search_bm25,
@@ -19,5 +20,6 @@ __all__ = [
     "search_bm25",
     "search_hybrid",
     "rrf_merge",
+    "get_document",
     "delete_document",
 ]

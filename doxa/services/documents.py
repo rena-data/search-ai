@@ -1,0 +1,66 @@
+"""문서 서비스 — 업로드 색인 파이프라인 + 검색/조회/삭제 오케스트레이션.
+
+라우트(HTTP)와 부품(파서·전처리·청킹·임베딩·검색)을 잇는 한 곳. 순서:
+파싱(+OCR) → 전처리 → 청킹 → 임베딩 → Elasticsearch 색인.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from doxa.chunking import chunk_by_window
+from doxa.core.config import get_settings
+from doxa.embedding import get_embedder
+from doxa.models.chunk import build_chunks
+from doxa.parsers import parse_document
+from doxa.preprocess import preprocess_pages
+from doxa.search import (
+    create_index,
+    delete_document,
+    get_client,
+    get_document,
+    index_chunks,
+    search_bm25,
+    search_hybrid,
+)
+
+
+def _index() -> str:
+    return get_settings().es_index
+
+
+def ingest_file(path: Path, filename: str) -> dict:
+    """파일 하나를 파싱→전처리→청킹→임베딩→색인한다. 요약(dict) 반환."""
+    doc = parse_document(path)  # 지원 안 하는 형식이면 ParserError → 422
+    text = preprocess_pages(doc.pages)
+    chunks = build_chunks(filename, chunk_by_window(text))
+    if not chunks:
+        return {"filename": filename, "filetype": doc.filetype, "chunks": 0}
+
+    embedder = get_embedder()
+    vectors = embedder.embed([c.text for c in chunks])
+
+    client = get_client()
+    create_index(client, _index(), embedder.dimension)   # 없으면 생성
+    delete_document(client, _index(), filename)           # 재업로드 시 기존 청크 교체
+    n = index_chunks(client, _index(), chunks, vectors)
+    return {"filename": filename, "filetype": doc.filetype, "chunks": n}
+
+
+def search(query: str, mode: str = "hybrid", size: int = 5) -> list[dict]:
+    """검색. mode=bm25(키워드) 또는 hybrid(키워드+의미)."""
+    client = get_client()
+    if mode == "bm25":
+        return search_bm25(client, _index(), query, size)
+    vector = get_embedder().embed_query(query)
+    return search_hybrid(client, _index(), query, vector, size)
+
+
+def fetch_document(filename: str) -> list[dict]:
+    """색인된 문서의 청크 목록."""
+    return get_document(get_client(), _index(), filename)
+
+
+def remove_document(filename: str) -> int:
+    """문서의 모든 청크 삭제. 삭제 건수 반환."""
+    return delete_document(get_client(), _index(), filename)

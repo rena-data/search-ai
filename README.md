@@ -73,7 +73,7 @@ flowchart LR
 | **3** | 4 | OCR(Tesseract·이미지/스캔PDF·후처리) | ✅ 완료 |
 | **4** | 5·6 | 텍스트 전처리 + Chunking(문단·슬라이딩 윈도우) | ✅ 완료 |
 | **5** | 7·8 | Embedding(ko-sroberta) + Elasticsearch(BM25·하이브리드) | ✅ 완료 |
-| 6 | 9 | FastAPI 통합(upload/search/document) | ⬜ 예정 |
+| **6** | 9 | FastAPI 통합(upload/search/document/delete) | ✅ 완료 |
 | 7 | 10 | RAG(retrieve → prompt → LLM → answer) | ⬜ 예정 |
 | 8 | 11 | Streamlit UI | ⬜ 예정 |
 | 9 | 12·13 | Docker Compose 전체 + 로깅/모니터링 | ⬜ 예정 |
@@ -111,10 +111,19 @@ docker compose up --build api       # (선택) Docker 실행
 > 첫 임베딩 시 한글 모델(~440MB)이 자동 다운로드됩니다. ES 이미지는 한글 형태소 분석기(nori) 포함.
 > 데모(BM25 vs 하이브리드 비교): `python -m scripts.demo_search`
 
+### 🔌 API 예시
+```bash
+curl -F "file=@문서.pdf" localhost:8000/upload            # 업로드 → 자동 색인
+curl "localhost:8000/search?q=매출&mode=hybrid"           # 검색(bm25|hybrid)
+curl localhost:8000/document/문서.pdf                     # 문서 청크 조회
+curl -X DELETE localhost:8000/document/문서.pdf           # 문서 삭제
+# 대화형 문서: http://localhost:8000/docs
+```
+
 ## 📁 구조
 ```
 doxa/            # 애플리케이션 패키지
-  api/           # FastAPI 라우터 · 앱 팩토리
+  api/           # FastAPI 앱 팩토리 · 라우트(health/documents/search)
   core/          # 설정 · 로깅 · 예외 (cross-cutting)
   schemas/       # Pydantic 경계 계약
   models/        # 핵심 모델/엔티티 (ParsedDocument)
@@ -124,7 +133,8 @@ doxa/            # 애플리케이션 패키지
   chunking.py    # 청킹(문단 기준·슬라이딩 윈도우)
   embedding.py   # 임베딩(ko-sroberta, 로컬)
   search/        # Elasticsearch 색인·BM25·하이브리드 검색
-scripts/         # 샘플 문서 생성기
+  services/      # 유스케이스(업로드 색인 파이프라인·검색 오케스트레이션)
+scripts/         # 샘플 문서 생성기·검색 데모
 docs/            # 아키텍처 · ADR · 백로그
 tests/           # pytest
 ```
