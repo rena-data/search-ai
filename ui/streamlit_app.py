@@ -104,6 +104,13 @@ st.markdown(
     .kk-notice{ background:rgba(0,0,0,.05); color:#556; font-size:11px; text-align:center; padding:6px 10px; }
     .kk-date{ align-self:center; background:rgba(0,0,0,.16); color:#fff; font-size:11px; border-radius:11px; padding:3px 11px; margin:4px auto; }
     .kk-time{ align-self:flex-end; font-size:10px; color:#4d5a68; margin:0 3px 3px; white-space:nowrap; }
+    /* 대시보드 KPI 카드 */
+    .kpi-row{ display:flex; gap:14px; margin:6px 0 22px; flex-wrap:wrap; }
+    .kpi{ flex:1; min-width:150px; background:rgba(128,128,128,.07); border:1px solid rgba(128,128,128,.2);
+        border-radius:14px; padding:16px 18px; }
+    .kpi .ic{ font-size:19px; opacity:.85; }
+    .kpi .num{ font-size:30px; font-weight:800; line-height:1.15; margin-top:4px; }
+    .kpi .lbl{ font-size:12.5px; opacity:.65; margin-top:1px; }
     .kk-src{ margin-top:7px; font-size:12px; }
     .kk-src summary{ cursor:pointer; color:#1f7a4d; }
     .kk-si{ margin-top:4px; color:#333; }
@@ -178,9 +185,16 @@ def _render_dashboard() -> None:
         return
     docs = r.json()["documents"]
 
-    c1, c2 = st.columns(2)
-    c1.metric("📄 문서 수", len(docs))
-    c2.metric("🧩 총 청크 수", sum(d["chunk_count"] for d in docs))
+    total_chunks = sum(d["chunk_count"] for d in docs)
+    n_formats = len({_ext(d["filename"]) for d in docs})
+    st.markdown(
+        '<div class="kpi-row">'
+        f'<div class="kpi"><div class="ic">📄</div><div class="num">{len(docs):,}</div><div class="lbl">문서 수</div></div>'
+        f'<div class="kpi"><div class="ic">🧩</div><div class="num">{total_chunks:,}</div><div class="lbl">총 청크 수</div></div>'
+        f'<div class="kpi"><div class="ic">🗂️</div><div class="num">{n_formats}</div><div class="lbl">파일 형식</div></div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
 
     if not docs:
         st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
@@ -347,11 +361,18 @@ elif st.session_state.page == "se":
     mode = st.session_state.search_mode
     with st.container(border=True):
         if mode == "hybrid":
-            st.markdown("🔀 **스마트 검색** — 단어가 안 겹쳐도 *의미·문맥*으로 찾아요(질문처럼 물어봐도 OK).")
-            st.caption("예) `작년 4분기 매출 어땠어?` · `미팅 장소 어디야?` · `개발 환경 세팅 방법` · `돈 얼마 벌었어?`")
+            st.markdown("🔀 **스마트 검색** — 뜻·문맥으로 찾아요. 질문처럼 물어봐도 되고, 단어가 안 겹쳐도 찾아냅니다.")
+            st.markdown(
+                "- `돈 얼마 벌었어?` → **매출·영업이익** 문서 (‘돈’이 없어도 의미로 매칭)\n"
+                "- `미팅 장소 어디야?` → **‘회의는 3층 대회의실’** 문서 (미팅≈회의)"
+            )
         else:
             st.markdown("🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문서만. 정확한 용어·파일명·코드에 강해요.")
-            st.caption("예) `매출` · `sample.pdf`(파일명) · `2024 실습` · `conda`(정확한 단어)")
+            st.markdown(
+                "- `매출` → **‘매출’이 그대로 든** 문서만\n"
+                "- `sample.pdf` → 그 **파일명**의 문서\n"
+                "- `conda` → ‘conda’가 든 문서 (오타·동의어는 못 잡음)"
+            )
         st.caption("💡 검색어를 입력하고 🔍 검색(또는 Enter) · 검색어는 결과에서 **노란색**으로 강조돼요.")
 
     # 2) 검색어 + 검색 버튼 (버튼 또는 Enter로 검색)

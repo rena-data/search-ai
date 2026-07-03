@@ -95,18 +95,26 @@ def ingest_folder(root: Path, recursive: bool = False, force: bool = False) -> d
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="폴더 문서 자동 색인(증분·삭제 동기화)")
-    ap.add_argument("folder", nargs="?", default=None, help="스캔할 폴더(생략 시 설정값)")
+    ap.add_argument("folders", nargs="*", help="스캔할 폴더(여러 개 가능, 생략 시 DOXA_DOCS_DIR)")
     ap.add_argument("--recursive", "-r", action="store_true", help="하위 폴더까지")
     ap.add_argument("--force", action="store_true", help="기록 무시하고 전부 재색인")
     args = ap.parse_args()
 
-    root = Path(args.folder or get_settings().docs_dir).expanduser().resolve()
-    if not root.is_dir():
-        print(f"폴더가 없습니다: {root}\n(폴더를 만들거나 경로를 지정하세요)")
+    # 여러 폴더: CLI 인자 여러 개 또는 DOXA_DOCS_DIR 콤마 구분(예: /경로A,/경로B)
+    # ponytail: 문서 식별자가 '폴더 기준 상대경로'라, 다른 폴더에 같은 상대경로 파일이 있으면
+    #           덮어씀(나중 폴더 우선). 폴더별로 이름이 겹치면 상위 폴더명을 접두어로 붙이는 식으로 보강.
+    raw = args.folders or get_settings().docs_dir.split(",")
+    roots = [Path(p.strip()).expanduser().resolve() for p in raw if p.strip()]
+    if not any(r.is_dir() for r in roots):
+        print(f"색인할 폴더가 없습니다: {[str(r) for r in roots]}")
         sys.exit(1)
 
-    print(f"📂 대상 폴더: {root}  (recursive={args.recursive})")
-    ingest_folder(root, recursive=args.recursive, force=args.force)
+    for root in roots:
+        if not root.is_dir():
+            print(f"⚠️ 폴더 없음, 건너뜀: {root}")
+            continue
+        print(f"📂 대상 폴더: {root}  (recursive={args.recursive})")
+        ingest_folder(root, recursive=args.recursive, force=args.force)
 
 
 if __name__ == "__main__":

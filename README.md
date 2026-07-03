@@ -137,6 +137,7 @@ curl -X DELETE localhost:8000/document/문서.pdf           # 문서 삭제
 ```bash
 # 폴더의 문서를 스캔해 자동 색인 (증분 + 삭제 동기화)
 python -m scripts.ingest_folder /path/to/문서폴더 --recursive
+python -m scripts.ingest_folder /경로A /경로B --recursive   # 여러 폴더 동시(콤마로 .env에도 가능)
 #  경로 생략 시 DOXA_DOCS_DIR(기본 data/inbox) 사용
 
 # 검색 전용 UI (업로드 탭 숨김)
