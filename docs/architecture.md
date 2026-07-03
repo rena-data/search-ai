@@ -22,7 +22,7 @@
 │            doxa/ocr        OCR 엔진 (ABC: Tesseract→Paddle)       │  ✅ Sprint 3
 │            doxa/embedding  임베딩 (ko-sroberta, 로컬)              │  ✅ Sprint 5
 │            doxa/search     Elasticsearch 색인/검색                │  ✅ Sprint 5
-│            doxa/llm        LLM 제공자 (Ollama/OpenAI)             │  ← Sprint 7
+│            doxa/llm        LLM (Ollama, 로컬)                     │  ✅ Sprint 7
 │ models     doxa/models     Document · Chunk 등 핵심 모델/엔티티     │  ← Sprint 2
 │ cross      doxa/core       config · logging · exceptions          │  ← Sprint 1 (완료)
 └─────────────────────────────────────────────────────────────┘

@@ -11,7 +11,7 @@
 | **4 ✅** | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(문단·슬라이딩) |
 | **5 ✅** | 7,8 | Embedding(ko-sroberta) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
 | **6 ✅** | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
-| 7 | 10 | RAG(retrieve → prompt → Ollama → answer) |
+| **7 ✅** | 10 | RAG(retrieve → prompt → Ollama → answer) |
 | 8 | 11 | Streamlit UI(업로드·검색·AI답변·미리보기) |
 | 9 | 12,13 | Docker Compose 전체 + Logging/Monitoring |
 | 10 | 14,15 | 성능개선(bulk/cache/async/parallel OCR) + README 마감 |
@@ -55,6 +55,12 @@
 - **DOXA-26** feat(api): POST /upload (재업로드 시 기존 청크 교체)
 - **DOXA-27** feat(api): GET /search(bm25/hybrid), GET /document, DELETE /document
 - **DOXA-28** test: upload→search→document→delete 통합 + 미지원 포맷 422
+
+## Sprint 7 티켓
+- **DOXA-29** feat(llm): Ollama LLM 호출(stdlib urllib, 설정형 모델)
+- **DOXA-30** feat(services): RAG(검색→프롬프트→LLM→답변) + 환각 방지 프롬프트
+- **DOXA-31** feat(api): GET /ask (질문→근거 기반 답변+출처)
+- **DOXA-32** test: 프롬프트 조립 유닛 + LLM 생성(스킵가능)
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약

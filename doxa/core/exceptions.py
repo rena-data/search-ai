@@ -42,6 +42,13 @@ class OCRError(DoxaError):
     code = "ocr_error"
 
 
+class LLMError(DoxaError):
+    """LLM 호출에 실패했습니다."""
+
+    status_code = 502
+    code = "llm_error"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """``DoxaError`` → ``ErrorResponse``(JSON) 변환 핸들러를 등록한다."""
 

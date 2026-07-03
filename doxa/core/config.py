@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     # --- 외부 의존성 ---
     es_url: str = "http://localhost:9200"
     es_index: str = "doxa-chunks"
+    ollama_host: str = "http://localhost:11434"
+    llm_model: str = "qwen2.5:3b"  # 로컬 LLM(Ollama), 한글 양호·경량
     # 한글 특화 SBERT(768-dim, ~440MB, prefix 불필요). 다국어/고품질은
     # intfloat/multilingual-e5-* 또는 BAAI/bge-m3 로 교체 가능.
     embedding_model: str = "jhgan/ko-sroberta-multitask"

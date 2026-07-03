@@ -33,3 +33,9 @@ class DocumentResponse(BaseModel):
 class DeleteResponse(BaseModel):
     filename: str
     deleted: int
+
+
+class AskResponse(BaseModel):
+    question: str
+    answer: str
+    sources: list[SearchHit]

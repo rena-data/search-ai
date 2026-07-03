@@ -74,7 +74,7 @@ flowchart LR
 | **4** | 5·6 | 텍스트 전처리 + Chunking(문단·슬라이딩 윈도우) | ✅ 완료 |
 | **5** | 7·8 | Embedding(ko-sroberta) + Elasticsearch(BM25·하이브리드) | ✅ 완료 |
 | **6** | 9 | FastAPI 통합(upload/search/document/delete) | ✅ 완료 |
-| 7 | 10 | RAG(retrieve → prompt → LLM → answer) | ⬜ 예정 |
+| **7** | 10 | RAG(retrieve → prompt → Ollama → answer) | ✅ 완료 |
 | 8 | 11 | Streamlit UI | ⬜ 예정 |
 | 9 | 12·13 | Docker Compose 전체 + 로깅/모니터링 | ⬜ 예정 |
 | 10 | 14·15 | 성능 개선 + README 마감 | ⬜ 예정 |
@@ -111,10 +111,15 @@ docker compose up --build api       # (선택) Docker 실행
 > 첫 임베딩 시 한글 모델(~440MB)이 자동 다운로드됩니다. ES 이미지는 한글 형태소 분석기(nori) 포함.
 > 데모(BM25 vs 하이브리드 비교): `python -m scripts.demo_search`
 
+> 🤖 **AI 답변(RAG, `/ask`) 사용:** 로컬 LLM Ollama 필요 —
+> `brew install ollama` → `ollama serve` → `ollama pull qwen2.5:3b`.
+> 없으면 `/ask`가 502를 반환합니다(검색·업로드는 정상).
+
 ### 🔌 API 예시
 ```bash
 curl -F "file=@문서.pdf" localhost:8000/upload            # 업로드 → 자동 색인
 curl "localhost:8000/search?q=매출&mode=hybrid"           # 검색(bm25|hybrid)
+curl -G localhost:8000/ask --data-urlencode "q=매출 어때?"  # RAG: AI가 문서 근거로 답변
 curl localhost:8000/document/문서.pdf                     # 문서 청크 조회
 curl -X DELETE localhost:8000/document/문서.pdf           # 문서 삭제
 # 대화형 문서: http://localhost:8000/docs
@@ -132,6 +137,7 @@ doxa/            # 애플리케이션 패키지
   preprocess.py  # 텍스트 정리(특수문자·공백·머리글/바닥글·중복·문단)
   chunking.py    # 청킹(문단 기준·슬라이딩 윈도우)
   embedding.py   # 임베딩(ko-sroberta, 로컬)
+  llm.py         # 로컬 LLM(Ollama) 호출
   search/        # Elasticsearch 색인·BM25·하이브리드 검색
   services/      # 유스케이스(업로드 색인 파이프라인·검색 오케스트레이션)
 scripts/         # 샘플 문서 생성기·검색 데모
