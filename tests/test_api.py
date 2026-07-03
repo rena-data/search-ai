@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from doxa.api.app import create_app
+from doxa.core.config import get_settings
 from doxa.search import get_client
 from scripts.generate_samples import make_docx
 
@@ -16,13 +17,20 @@ FILENAME = "api_test.docx"
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
     try:
         if not get_client().ping():
             pytest.skip("Elasticsearch 미실행")
     except Exception:
         pytest.skip("Elasticsearch 미실행")
-    return TestClient(create_app())
+    # 실데이터(doxa-chunks)와 격리된 전용 테스트 인덱스 사용
+    monkeypatch.setenv("DOXA_ES_INDEX", "doxa-test-chunks")
+    get_settings.cache_clear()
+    es, idx = get_client(), get_settings().es_index
+    es.indices.delete(index=idx, ignore_unavailable=True)
+    yield TestClient(create_app())
+    es.indices.delete(index=idx, ignore_unavailable=True)
+    get_settings.cache_clear()
 
 
 def test_full_document_flow(client, tmp_path):

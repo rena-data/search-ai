@@ -151,6 +151,8 @@ def files_matching(client: Elasticsearch, name: str, query: str, size: int = 50)
 
 def delete_document(client: Elasticsearch, name: str, filename: str) -> int:
     """특정 문서의 모든 청크를 삭제한다. 삭제 건수 반환."""
+    if not client.indices.exists(index=name):  # 없는 인덱스면 refresh가 404 → 첫 업로드 전 가드
+        return 0
     resp = client.delete_by_query(
         index=name, query={"term": {"filename": filename}}, ignore_unavailable=True
     )
