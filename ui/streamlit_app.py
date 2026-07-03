@@ -12,15 +12,17 @@ from __future__ import annotations
 
 import html
 import os
+import re
 from urllib.parse import quote
 
 import requests
 import streamlit as st
 
 API = os.getenv("DOXA_API_URL", "http://localhost:8000")
-# 검색 전용 모드: DOXA_UPLOAD_ENABLED=false 면 업로드 탭을 숨긴다(폴더 자동색인 운영 시).
-UPLOAD_ENABLED = os.getenv("DOXA_UPLOAD_ENABLED", "true").strip().lower() not in (
-    "false", "0", "no", "off",
+# 폴더 자동색인이 기본이므로 업로드 탭은 기본 숨김. 로컬 테스트용으로 켜려면
+# DOXA_UPLOAD_ENABLED=true.
+UPLOAD_ENABLED = os.getenv("DOXA_UPLOAD_ENABLED", "false").strip().lower() in (
+    "true", "1", "yes", "on",
 )
 
 st.set_page_config(page_title="DoXA 검색", page_icon="🔎", layout="wide")
@@ -75,6 +77,7 @@ st.markdown(
 st.session_state.setdefault("page", "up" if UPLOAD_ENABLED else "se")
 if not UPLOAD_ENABLED and st.session_state.page == "up":
     st.session_state.page = "se"
+st.session_state.setdefault("search_mode", "hybrid")
 st.session_state.setdefault("chat_open", False)
 st.session_state.setdefault("chat_history", [])   # [{"role","text","sources"?}]
 st.session_state.setdefault("chat_pending", None)
@@ -84,11 +87,25 @@ if UPLOAD_ENABLED:
     PAGES = {"up": "📤 업로드", **PAGES}
 
 
-def render_hits(hits: list[dict]) -> None:
+def _highlight(text: str, query: str) -> str:
+    """검색어 토큰을 결과 본문에서 <mark>로 강조(HTML 이스케이프 후 치환)."""
+    escaped = html.escape(text)
+    terms = sorted({t for t in re.split(r"\s+", query.strip()) if t}, key=len, reverse=True)
+    for term in terms:
+        escaped = re.sub(
+            f"({re.escape(html.escape(term))})", r"<mark>\1</mark>", escaped, flags=re.IGNORECASE
+        )
+    return escaped.replace("\n", "<br>")
+
+
+def render_hits(hits: list[dict], query: str | None = None) -> None:
     for h in hits:
         score = f"{h['score']:.3f}" if h.get("score") is not None else "-"
         st.markdown(f"**📄 {h['filename']}**  ·  score `{score}`")
-        st.write(h["text"])
+        if query:
+            st.markdown(_highlight(h["text"], query), unsafe_allow_html=True)
+        else:
+            st.write(h["text"])
         st.divider()
 
 
@@ -178,18 +195,31 @@ if st.session_state.page == "up":
 elif st.session_state.page == "se":
     st.title("🔎 검색")
     st.caption("업로드한 문서에서 관련 내용을 찾습니다.")
-    q = st.text_input("검색어", key="search_q", placeholder="예: 매출, 실습 환경, 회의 일정")
 
-    modes = {"🔀 스마트 검색 (추천)": "hybrid", "🔤 키워드 검색": "bm25"}
-    choice = st.radio("검색 방식", list(modes), horizontal=True)
-    mode = modes[choice]
+    # 1) 검색 방식 (버튼) — 검색어보다 위
+    b1, b2, _ = st.columns([1.5, 1.5, 3])
+    if b1.button(
+        "🔀 스마트 검색", use_container_width=True,
+        type="primary" if st.session_state.search_mode == "hybrid" else "secondary",
+    ):
+        st.session_state.search_mode = "hybrid"
+        st.rerun()
+    if b2.button(
+        "🔤 키워드 검색", use_container_width=True,
+        type="primary" if st.session_state.search_mode == "bm25" else "secondary",
+    ):
+        st.session_state.search_mode = "bm25"
+        st.rerun()
+    mode = st.session_state.search_mode
     if mode == "hybrid":
         st.caption("🔀 **스마트 검색** — 단어가 안 겹쳐도 *의미*로 찾아요. 예: '돈 벌었나?' → '매출·영업이익' 문서.")
     else:
         st.caption("🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문서만. 정확한 용어·코드·이름에 강해요.")
 
+    # 2) 검색어
+    q = st.text_input("검색어", key="search_q", placeholder="예: 매출, 실습 환경, 회의 일정")
     if not q:
-        st.info("위에 검색어를 입력하면 결과가 나타납니다.")
+        st.info("검색어를 입력하면 결과가 나타납니다. (검색어는 결과에서 노란색으로 강조됩니다)")
     else:
         r = requests.get(f"{API}/search", params={"q": q, "mode": mode, "size": 10})
         if not r.ok:
@@ -198,7 +228,7 @@ elif st.session_state.page == "se":
             hits = r.json()["results"]
             if hits:
                 st.caption(f"결과 {len(hits)}건")
-                render_hits(hits)
+                render_hits(hits, query=q)
             else:
                 st.info("검색 결과가 없습니다. 다른 단어로 시도하거나 '🔀 스마트 검색'을 써보세요.")
 
