@@ -434,6 +434,7 @@ elif st.session_state.page == "up":
 
 elif st.session_state.page == "se":
     st.title("🔎 검색")
+    st.caption("💬 문서를 근거로 **AI가 답을 만들어** 줘요. · 구절을 직접 찾아보려면 → 사이드바 🔎 검색")
     st.caption("문서에서 **관련 구절을 찾아** 목록으로 보여줘요. · 질문에 대한 답이 필요하면 → 우측 하단 🤖 AI 도우미")
 
     # 1) 검색 방식 (버튼) — 검색어보다 위
