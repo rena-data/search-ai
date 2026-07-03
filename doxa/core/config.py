@@ -33,10 +33,8 @@ class Settings(BaseSettings):
     # --- CORS (개발용 기본 allowlist: Streamlit 기본 포트) ---
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:8501"])
 
-    # --- 외부 의존성 (이후 Sprint에서 실제 사용, 지금은 계약만) ---
+    # --- 외부 의존성 ---
     es_url: str = "http://localhost:9200"
-    es_index: str = "doxa-chunks"
-    ollama_host: str = "http://localhost:11434"
     # 한글 특화 SBERT(768-dim, ~440MB, prefix 불필요). 다국어/고품질은
     # intfloat/multilingual-e5-* 또는 BAAI/bge-m3 로 교체 가능.
     embedding_model: str = "jhgan/ko-sroberta-multitask"
