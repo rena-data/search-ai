@@ -42,7 +42,12 @@ def test_full_document_flow(client, tmp_path):
     assert r.status_code == 200
     assert any(h["filename"] == FILENAME for h in r.json()["results"])
 
-    # 3) 문서 조회
+    # 3) 문서 목록에 포함
+    r = client.get("/documents")
+    assert r.status_code == 200
+    assert FILENAME in [x["filename"] for x in r.json()["documents"]]
+
+    # 4) 문서 조회
     r = client.get(f"/document/{FILENAME}")
     assert r.status_code == 200
     assert r.json()["chunk_count"] >= 1

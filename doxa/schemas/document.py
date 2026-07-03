@@ -30,6 +30,16 @@ class DocumentResponse(BaseModel):
     chunks: list[SearchHit]
 
 
+class DocumentSummary(BaseModel):
+    filename: str
+    chunks: int
+
+
+class DocumentListResponse(BaseModel):
+    total: int
+    documents: list[DocumentSummary]
+
+
 class DeleteResponse(BaseModel):
     filename: str
     deleted: int

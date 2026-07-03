@@ -8,10 +8,26 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
-from doxa.schemas.document import DeleteResponse, DocumentResponse, SearchHit, UploadResponse
+from doxa.schemas.document import (
+    DeleteResponse,
+    DocumentListResponse,
+    DocumentResponse,
+    DocumentSummary,
+    SearchHit,
+    UploadResponse,
+)
 from doxa.services import documents as svc
 
 router = APIRouter(tags=["documents"])
+
+
+@router.get("/documents", response_model=DocumentListResponse)
+def list_documents() -> DocumentListResponse:
+    """업로드된 문서 목록(파일명 + 청크 수)."""
+    docs = svc.list_documents()
+    return DocumentListResponse(
+        total=len(docs), documents=[DocumentSummary(**d) for d in docs]
+    )
 
 
 @router.post("/upload", response_model=UploadResponse)

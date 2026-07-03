@@ -99,6 +99,19 @@ def get_document(client: Elasticsearch, name: str, filename: str, size: int = 10
     return [_hit(h) for h in resp["hits"]["hits"]]
 
 
+def list_documents(client: Elasticsearch, name: str, size: int = 1000) -> list[dict]:
+    """색인된 문서 목록(파일명 + 청크 수)을 파일명 순으로 반환한다."""
+    if not client.indices.exists(index=name):
+        return []
+    resp = client.search(
+        index=name,
+        size=0,
+        aggs={"docs": {"terms": {"field": "filename", "size": size, "order": {"_key": "asc"}}}},
+    )
+    buckets = resp["aggregations"]["docs"]["buckets"]
+    return [{"filename": b["key"], "chunks": b["doc_count"]} for b in buckets]
+
+
 def delete_document(client: Elasticsearch, name: str, filename: str) -> int:
     """특정 문서의 모든 청크를 삭제한다. 삭제 건수 반환."""
     resp = client.delete_by_query(

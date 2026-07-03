@@ -23,6 +23,7 @@ from doxa.search import (
     search_bm25,
     search_hybrid,
 )
+from doxa.search import list_documents as _list_documents_es
 
 
 def _index() -> str:
@@ -54,6 +55,11 @@ def search(query: str, mode: str = "hybrid", size: int = 5) -> list[dict]:
         return search_bm25(client, _index(), query, size)
     vector = get_embedder().embed_query(query)
     return search_hybrid(client, _index(), query, vector, size)
+
+
+def list_documents() -> list[dict]:
+    """업로드된 문서 목록(파일명 + 청크 수)."""
+    return _list_documents_es(get_client(), _index())
 
 
 def fetch_document(filename: str) -> list[dict]:

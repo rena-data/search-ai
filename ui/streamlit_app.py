@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html
 import os
+from urllib.parse import quote
 
 import requests
 import streamlit as st
@@ -164,24 +165,30 @@ elif st.session_state.page == "se":
             st.error(f"{r.status_code}: {r.text}")
 
 elif st.session_state.page == "do":
-    st.title("📄 문서 미리보기 · 삭제")
-    fn = st.text_input("파일명 (예: sample.docx)", key="doc_fn")
-    if fn:
-        r = requests.get(f"{API}/document/{fn}")
-        if r.ok:
-            d = r.json()
-            st.caption(f"청크 {d['chunk_count']}개")
-            render_hits(d["chunks"])
-            if st.button("🗑️ 이 문서 삭제"):
-                dr = requests.delete(f"{API}/document/{fn}")
-                if dr.ok:
-                    st.success(f"삭제됨: {dr.json().get('deleted')}개 청크")
-                else:
-                    st.error(dr.text)
-        elif r.status_code == 404:
-            st.warning("해당 문서를 찾을 수 없습니다.")
+    st.title("📄 문서 목록")
+    st.caption("업로드된 문서를 확인·삭제하고, 아래에서 내용을 미리봅니다.")
+    r = requests.get(f"{API}/documents")
+    if not r.ok:
+        st.error(f"{r.status_code}: {r.text}")
+    else:
+        docs = r.json()["documents"]
+        if not docs:
+            st.info("아직 업로드된 문서가 없습니다. '📤 업로드' 메뉴에서 파일을 올려보세요.")
         else:
-            st.error(f"{r.status_code}: {r.text}")
+            st.caption(f"총 {len(docs)}개 문서")
+            for d in docs:
+                c1, c2 = st.columns([5, 1])
+                c1.markdown(f"**📄 {d['filename']}**  ·  청크 {d['chunks']}개")
+                if c2.button("🗑️ 삭제", key=f"del_{d['filename']}", use_container_width=True):
+                    requests.delete(f"{API}/document/{quote(d['filename'], safe='')}")
+                    st.toast(f"삭제됨: {d['filename']}")
+                    st.rerun()
+            st.divider()
+            sel = st.selectbox("미리보기할 문서", ["—"] + [d["filename"] for d in docs])
+            if sel and sel != "—":
+                pr = requests.get(f"{API}/document/{quote(sel, safe='')}")
+                if pr.ok:
+                    render_hits(pr.json()["chunks"])
 
 # ─────────────────────── 우측 하단 카카오톡식 AI 챗봇 ───────────────────────
 if st.button("✖" if st.session_state.chat_open else "🤖", key="chat_fab", help="AI 도우미"):

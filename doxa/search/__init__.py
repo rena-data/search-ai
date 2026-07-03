@@ -6,6 +6,7 @@ from doxa.search.store import (
     delete_document,
     get_document,
     index_chunks,
+    list_documents,
     rrf_merge,
     search_bm25,
     search_hybrid,
@@ -21,5 +22,6 @@ __all__ = [
     "search_hybrid",
     "rrf_merge",
     "get_document",
+    "list_documents",
     "delete_document",
 ]
