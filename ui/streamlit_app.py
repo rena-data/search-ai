@@ -10,13 +10,43 @@
 
 from __future__ import annotations
 
+import hmac
 import html
 import os
 import re
+from datetime import datetime
 from urllib.parse import quote
 
 import requests
 import streamlit as st
+
+st.set_page_config(page_title="DoXA 검색", page_icon="🔎", layout="wide")
+
+
+def _require_login() -> None:
+    """접근 전 로그인(아이디/비밀번호). DOXA_AUTH_ENABLED=false 면 생략."""
+    if os.getenv("DOXA_AUTH_ENABLED", "true").strip().lower() in ("false", "0", "no", "off"):
+        return
+    if st.session_state.get("authed"):
+        return
+    st.title("🔒 DoXA 로그인")
+    st.caption("사내 문서 검색 시스템 — 접근하려면 로그인하세요.")
+    with st.form("login_form"):
+        user = st.text_input("아이디")
+        pw = st.text_input("비밀번호", type="password")
+        ok = st.form_submit_button("로그인", type="primary")
+    if ok:
+        exp_u = os.getenv("DOXA_LOGIN_USER", "admin")
+        exp_p = os.getenv("DOXA_LOGIN_PW", "doxa1234")
+        # compare_digest: 타이밍 공격 방지
+        if hmac.compare_digest(user, exp_u) and hmac.compare_digest(pw, exp_p):
+            st.session_state.authed = True
+            st.rerun()
+        st.error("아이디 또는 비밀번호가 올바르지 않습니다.")
+    st.stop()
+
+
+_require_login()
 
 API = os.getenv("DOXA_API_URL", "http://localhost:8000")
 # 폴더 자동색인이 기본이므로 업로드 탭은 기본 숨김. 로컬 테스트용으로 켜려면
@@ -24,8 +54,6 @@ API = os.getenv("DOXA_API_URL", "http://localhost:8000")
 UPLOAD_ENABLED = os.getenv("DOXA_UPLOAD_ENABLED", "false").strip().lower() in (
     "true", "1", "yes", "on",
 )
-
-st.set_page_config(page_title="DoXA 검색", page_icon="🔎", layout="wide")
 
 # ponytail: Streamlit 내부 클래스(.st-key-*, [data-testid], kind=)에 CSS를 얹는다.
 # 버전이 이 훅을 바꾸면 위젯이 본문에 인라인으로 뜬다(기능은 유지).
@@ -64,6 +92,9 @@ st.markdown(
     .kk-bub.bot{ background:#fff; border-top-left-radius:4px; }
     .kk-bub.me{ background:#fee500; border-top-right-radius:4px; }
     .kk-typing{ color:#888; letter-spacing:3px; }
+    .kk-notice{ background:rgba(0,0,0,.05); color:#556; font-size:11px; text-align:center; padding:6px 10px; }
+    .kk-date{ align-self:center; background:rgba(0,0,0,.16); color:#fff; font-size:11px; border-radius:11px; padding:3px 11px; margin:4px auto; }
+    .kk-time{ align-self:flex-end; font-size:10px; color:#4d5a68; margin:0 3px 3px; white-space:nowrap; }
     .kk-src{ margin-top:7px; font-size:12px; }
     .kk-src summary{ cursor:pointer; color:#1f7a4d; }
     .kk-si{ margin-top:4px; color:#333; }
@@ -109,19 +140,38 @@ def render_hits(hits: list[dict], query: str | None = None) -> None:
         st.divider()
 
 
+def _fmt_time(ts: datetime) -> str:
+    return f"{'오전' if ts.hour < 12 else '오후'} {ts.hour % 12 or 12}:{ts.minute:02d}"
+
+
+def _fmt_date(ts: datetime) -> str:
+    return f"{ts.year}년 {ts.month}월 {ts.day}일"
+
+
 def build_chat_html(history: list[dict], pending: str | None) -> str:
     parts = [
         '<div class="kk-hd"><span class="kk-dot"></span>🤖 DoXA 도우미</div>',
+        '<div class="kk-notice">🔒 대화 내용은 저장되지 않아요 · 새로고침하면 사라집니다</div>',
         '<div class="kk-msgs">',
         '<div class="kk-row bot"><div class="kk-av">🤖</div>'
         '<div class="kk-bub bot">무엇을 도와드릴까요?<br>'
         '<span style="color:#777;font-size:12px">예) "매출 어때?" · '
         '"실습이 든 파일 알려줘" · "저장된 파일 몇 개야?"</span></div></div>',
     ]
+    last_date = None
     for m in history:
+        ts = m.get("ts")
+        if ts:
+            day = _fmt_date(ts)
+            if day != last_date:
+                parts.append(f'<div class="kk-date">{day}</div>')
+                last_date = day
+        time_html = f'<span class="kk-time">{_fmt_time(ts)}</span>' if ts else ""
         text = html.escape(m["text"]).replace("\n", "<br>")
         if m["role"] == "user":
-            parts.append(f'<div class="kk-row me"><div class="kk-bub me">{text}</div></div>')
+            parts.append(
+                f'<div class="kk-row me"><div class="kk-bub me">{text}</div>{time_html}</div>'
+            )
         else:
             files_html = ""
             if m.get("files"):
@@ -143,7 +193,7 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
                 src = f'<details class="kk-src"><summary>📎 근거 {len(m["sources"])}건</summary>{items}</details>'
             parts.append(
                 f'<div class="kk-row bot"><div class="kk-av">🤖</div>'
-                f'<div class="kk-bub bot">{text}{files_html}{src}</div></div>'
+                f'<div class="kk-bub bot">{text}{files_html}{src}</div>{time_html}</div>'
             )
     if pending:
         parts.append(
@@ -168,6 +218,9 @@ for key, label in PAGES.items():
         st.rerun()
 st.sidebar.divider()
 st.sidebar.caption(f"API: {API}")
+if st.session_state.get("authed") and st.sidebar.button("로그아웃", use_container_width=True):
+    st.session_state.authed = False
+    st.rerun()
 
 # ─────────────────────────── 메인 화면 ───────────────────────────
 if st.session_state.page == "up":
@@ -216,10 +269,20 @@ elif st.session_state.page == "se":
     else:
         st.caption("🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문서만. 정확한 용어·코드·이름에 강해요.")
 
-    # 2) 검색어
-    q = st.text_input("검색어", key="search_q", placeholder="예: 매출, 실습 환경, 회의 일정")
+    # 2) 검색어 + 검색 버튼 (버튼 또는 Enter로 검색)
+    with st.form("search_form"):
+        c1, c2 = st.columns([5, 1])
+        typed = c1.text_input(
+            "검색어",
+            label_visibility="collapsed",
+            placeholder="예: 매출, 실습 환경, 회의 일정",
+            value=st.session_state.get("active_q", ""),
+        )
+        if c2.form_submit_button("🔍 검색", use_container_width=True, type="primary"):
+            st.session_state.active_q = typed.strip()
+    q = st.session_state.get("active_q", "")
     if not q:
-        st.info("검색어를 입력하면 결과가 나타납니다. (검색어는 결과에서 노란색으로 강조됩니다)")
+        st.info("검색어를 입력하고 🔍 검색(또는 Enter). 검색어는 결과에서 노란색으로 강조됩니다.")
     else:
         r = requests.get(f"{API}/search", params={"q": q, "mode": mode, "size": 10})
         if not r.ok:
@@ -278,7 +341,9 @@ if st.session_state.chat_open:
 
         # 1) 전송 즉시: 내 메시지를 화면에 올리고 rerun (답은 다음 실행에서)
         if sent and msg.strip():
-            st.session_state.chat_history.append({"role": "user", "text": msg.strip()})
+            st.session_state.chat_history.append(
+                {"role": "user", "text": msg.strip(), "ts": datetime.now()}
+            )
             st.session_state.chat_pending = msg.strip()
             st.rerun()
 
@@ -295,15 +360,20 @@ if st.session_state.chat_open:
                             "text": d["answer"],
                             "sources": d["sources"],
                             "files": d.get("files", []),
+                            "ts": datetime.now(),
                         }
                     )
                 else:
                     st.session_state.chat_history.append(
-                        {"role": "assistant", "text": f"⚠️ 오류 {r.status_code} — Ollama가 켜져 있나요?"}
+                        {
+                            "role": "assistant",
+                            "text": f"⚠️ 오류 {r.status_code} — Ollama가 켜져 있나요?",
+                            "ts": datetime.now(),
+                        }
                     )
             except Exception as exc:  # noqa: BLE001
                 st.session_state.chat_history.append(
-                    {"role": "assistant", "text": f"⚠️ 연결 실패: {exc}"}
+                    {"role": "assistant", "text": f"⚠️ 연결 실패: {exc}", "ts": datetime.now()}
                 )
             st.session_state.chat_pending = None
             st.rerun()

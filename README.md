@@ -126,6 +126,10 @@ curl -X DELETE localhost:8000/document/문서.pdf           # 문서 삭제
 # 대화형 문서: http://localhost:8000/docs
 ```
 
+> 🔒 **UI 로그인(보안):** 접속 시 아이디/비밀번호 필요 — 기본 `admin` / `doxa1234` (**반드시 변경**).
+> 변경: `DOXA_LOGIN_USER`, `DOXA_LOGIN_PW`. 로그인 끄기: `DOXA_AUTH_ENABLED=false`.
+> (데모용 단순 인증. 실무에선 SSO/LDAP 연동 권장)
+
 ### 📂 폴더 자동 색인 (실무형: 업로드 대신 서버 경로 연결)
 ```bash
 # 폴더의 문서를 스캔해 자동 색인 (증분 + 삭제 동기화)
