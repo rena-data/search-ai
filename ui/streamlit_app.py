@@ -55,7 +55,7 @@ st.markdown(
     .kk-dot{ width:8px; height:8px; border-radius:50%; background:#25c366; }
     .kk-msgs{ height:min(60vh,520px); overflow-y:auto; padding:14px 12px;
         display:flex; flex-direction:column; gap:9px; }
-    .kk-row{ display:flex; align-items:flex-end; gap:7px; }
+    .kk-row{ display:flex; align-items:flex-start; gap:7px; }
     .kk-row.me{ flex-direction:row-reverse; }
     .kk-av{ width:30px; height:30px; flex:0 0 30px; border-radius:11px; background:#fff;
         display:grid; place-items:center; font-size:16px; }
