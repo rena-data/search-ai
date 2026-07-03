@@ -24,3 +24,6 @@ Pillow>=10.0.0         # 이미지 처리
 sentence-transformers>=3.0.0    # 로컬 임베딩(무료, torch 포함 → 무거움)
 elasticsearch>=8.0.0,<9.0.0     # ES 8.x 클라이언트 (서버는 docker compose)
 numpy>=1.26.0                   # 벡터 연산
+
+# --- UI (Sprint 8) — requests는 streamlit이 함께 설치 ---
+streamlit>=1.35.0               # 사용자 웹 UI (백엔드 API 호출)

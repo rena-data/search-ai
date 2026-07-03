@@ -12,7 +12,7 @@
 | **5 ✅** | 7,8 | Embedding(ko-sroberta) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
 | **6 ✅** | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
 | **7 ✅** | 10 | RAG(retrieve → prompt → Ollama → answer) |
-| 8 | 11 | Streamlit UI(업로드·검색·AI답변·미리보기) |
+| **8 ✅** | 11 | Streamlit UI(업로드·검색·AI답변·미리보기) |
 | 9 | 12,13 | Docker Compose 전체 + Logging/Monitoring |
 | 10 | 14,15 | 성능개선(bulk/cache/async/parallel OCR) + README 마감 |
 
@@ -61,6 +61,11 @@
 - **DOXA-30** feat(services): RAG(검색→프롬프트→LLM→답변) + 환각 방지 프롬프트
 - **DOXA-31** feat(api): GET /ask (질문→근거 기반 답변+출처)
 - **DOXA-32** test: 프롬프트 조립 유닛 + LLM 생성(스킵가능)
+
+## Sprint 8 티켓
+- **DOXA-33** feat(ui): Streamlit 앱 — 업로드/검색/AI답변/문서 4개 탭
+- **DOXA-34** feat(ui): 백엔드 API(HTTP)만 호출(관심사 분리), API URL 환경변수화
+- **DOXA-35** docs: 실행법(uvicorn + streamlit) 안내
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약

@@ -75,7 +75,7 @@ flowchart LR
 | **5** | 7·8 | Embedding(ko-sroberta) + Elasticsearch(BM25·하이브리드) | ✅ 완료 |
 | **6** | 9 | FastAPI 통합(upload/search/document/delete) | ✅ 완료 |
 | **7** | 10 | RAG(retrieve → prompt → Ollama → answer) | ✅ 완료 |
-| 8 | 11 | Streamlit UI | ⬜ 예정 |
+| **8** | 11 | Streamlit UI(업로드·검색·AI답변·문서 미리보기) | ✅ 완료 |
 | 9 | 12·13 | Docker Compose 전체 + 로깅/모니터링 | ⬜ 예정 |
 | 10 | 14·15 | 성능 개선 + README 마감 | ⬜ 예정 |
 
@@ -98,7 +98,8 @@ pip install -r requirements-dev.txt
 
 pytest                              # 테스트
 python scripts/generate_samples.py  # data/samples/ 에 포맷별 샘플 생성(파서 확인용)
-uvicorn doxa.main:app --reload      # http://localhost:8000/health , /docs
+uvicorn doxa.main:app --reload      # ① API (터미널1) → http://localhost:8000/docs
+streamlit run ui/streamlit_app.py   # ② UI  (터미널2) → http://localhost:8501
 
 docker compose up --build api       # (선택) Docker 실행
 ```
@@ -140,6 +141,7 @@ doxa/            # 애플리케이션 패키지
   llm.py         # 로컬 LLM(Ollama) 호출
   search/        # Elasticsearch 색인·BM25·하이브리드 검색
   services/      # 유스케이스(업로드 색인 파이프라인·검색 오케스트레이션)
+ui/              # Streamlit 사용자 UI (백엔드 API 호출)
 scripts/         # 샘플 문서 생성기·검색 데모
 docs/            # 아키텍처 · ADR · 백로그
 tests/           # pytest
