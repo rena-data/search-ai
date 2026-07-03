@@ -48,7 +48,8 @@ def _scan(root: Path, recursive: bool) -> dict[str, float]:
     return {
         str(p.relative_to(root)): p.stat().st_mtime
         for p in files
-        if p.is_file() and p.suffix.lower() in SUPPORTED
+        # ~$: 오피스 임시/잠금파일, .: 숨김파일 → 제외
+        if p.is_file() and p.suffix.lower() in SUPPORTED and not p.name.startswith(("~$", "."))
     }
 
 
