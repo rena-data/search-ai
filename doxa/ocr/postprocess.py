@@ -9,7 +9,17 @@ from __future__ import annotations
 import re
 
 
+def _collapse_spaced_hangul(text: str) -> str:
+    """OCR이 '다 운 로 드'처럼 음절마다 넣은 공백을 제거(낱글자 3연속↑ 런만).
+
+    ponytail: 3연속 이상 낱글자 런만 대상이라 정상 단어('실습 안내')는 안 건드린다.
+              단어 경계 공백도 사라지지만(한글은 무공백도 읽힘) 형태소 분석·검색엔 오히려 유리.
+              한계: '그 는 나 를'처럼 낱글자 3+ 정상 나열은 붙는다(문서에선 드묾).
+    """
+    return re.sub(r"(?:[가-힣] ){2,}[가-힣]", lambda m: m.group(0).replace(" ", ""), text)
+
+
 def clean_ocr_text(text: str) -> str:
-    """줄 단위로 좌우 공백·연속 공백을 정리하고 빈 줄을 제거한다."""
+    """줄 단위 공백 정리 + OCR 낱글자 나열('다 운 로 드' → '다운로드') 붙이기."""
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
-    return "\n".join(line for line in lines if line)
+    return "\n".join(_collapse_spaced_hangul(line) for line in lines if line)

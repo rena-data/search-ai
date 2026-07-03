@@ -13,6 +13,14 @@ def test_clean_ocr_text_collapses_whitespace():
     assert clean_ocr_text("  hello   world \n\n\n  foo  \n") == "hello world\nfoo"
 
 
+def test_clean_ocr_text_collapses_spaced_hangul():
+    # OCR이 음절마다 넣은 공백('다 운 로 드')을 붙인다(낱글자 3연속↑ 런만)
+    assert clean_ocr_text("다 운 로 드 및 실 행") == "다운로드및실행"
+    assert clean_ocr_text("AICE 플 랫 폼 에 서") == "AICE 플랫폼에서"
+    # 정상 단어(2글자 이상)는 그대로 유지
+    assert clean_ocr_text("실습 안내 가이드") == "실습 안내 가이드"
+
+
 def test_engine_reads_image_text(tmp_path):
     path = make_image(tmp_path / "s.png", "OCR TEST 2024")
     text = get_ocr_engine().image_to_text(Image.open(path))

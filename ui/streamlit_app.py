@@ -506,10 +506,10 @@ elif st.session_state.page == "do":
                 for d in docs:
                     c1, c2, c3 = st.columns([5, 1, 1])
                     c1.markdown(f"📄 {d['filename']}  ·  청크 {d['chunk_count']}")
-                    if c2.button("👁️", key=f"prev_{d['filename']}", help="미리보기", use_container_width=True):
+                    if c2.button("👁️ 미리보기", key=f"prev_{d['filename']}", help="미리보기", use_container_width=True):
                         st.session_state.preview = d["filename"]
                         st.rerun()
-                    if c3.button("🗑️", key=f"del_{d['filename']}", help="삭제", use_container_width=True):
+                    if c3.button("🗑️ 목록 삭제", key=f"del_{d['filename']}", help="삭제", use_container_width=True):
                         # 복구용으로 청크 텍스트를 세션에 보관한 뒤 삭제(최근 10건)
                         pr = requests.get(f"{API}/document/{quote(d['filename'], safe='/')}")
                         if pr.ok:
