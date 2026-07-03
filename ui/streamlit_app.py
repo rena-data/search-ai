@@ -332,6 +332,7 @@ def _fmt_date(ts: datetime) -> str:
 def build_chat_html(history: list[dict], pending: str | None) -> str:
     parts = [
         '<div class="kk-hd"><span class="kk-dot"></span>🤖 DoXA 도우미</div>',
+        '<div class="kk-notice">🔒 대화 내용은 저장되지 않아요 · 새로고침하면 사라집니다</div>',
         '<div class="kk-msgs">',
         '<div class="kk-row bot"><div class="kk-av">🤖</div>'
         '<div class="kk-bub bot">무엇을 도와드릴까요?<br>'
@@ -565,7 +566,6 @@ if st.session_state.chat_open:
                 "메시지", label_visibility="collapsed", placeholder="무엇이든 물어보세요…"
             )
             sent = c2.form_submit_button("전송", use_container_width=True)
-        st.caption("🔒 대화는 저장되지 않아요")
 
         # 1) 전송 즉시: 내 메시지를 화면에 올리고 rerun (답은 다음 실행에서)
         if sent and msg.strip():
