@@ -56,6 +56,10 @@ API = os.getenv("DOXA_API_URL", "http://localhost:8000")
 UPLOAD_ENABLED = os.getenv("DOXA_UPLOAD_ENABLED", "false").strip().lower() in (
     "true", "1", "yes", "on",
 )
+# 문서 추가 안내(폴더 색인이 기본, 업로드가 켜져 있을 때만 업로드 메뉴 언급)
+_ADD_HINT = "`python -m scripts.ingest_folder <문서폴더>` 로 폴더를 색인하세요." + (
+    " (또는 '📤 업로드' 메뉴)" if UPLOAD_ENABLED else ""
+)
 
 # ponytail: Streamlit 내부 클래스(.st-key-*, [data-testid], kind=)에 CSS를 얹는다.
 # 버전이 이 훅을 바꾸면 위젯이 본문에 인라인으로 뜬다(기능은 유지).
@@ -148,6 +152,19 @@ def _ext(filename: str) -> str:
 
 def _render_dashboard() -> None:
     st.title("📊 대시보드")
+
+    # 시스템 상태 (API·ES·Ollama)
+    try:
+        s = requests.get(f"{API}/status", timeout=5).json()
+    except Exception:  # noqa: BLE001
+        s = {"api": False, "elasticsearch": False, "ollama": False}
+    st.caption(
+        "시스템 상태 — "
+        f"{'🟢' if s.get('api') else '🔴'} API · "
+        f"{'🟢' if s.get('elasticsearch') else '🔴'} Elasticsearch · "
+        f"{'🟢' if s.get('ollama') else '🔴'} Ollama(AI)"
+    )
+
     try:
         r = requests.get(f"{API}/documents", timeout=10)
     except Exception:  # noqa: BLE001
@@ -163,7 +180,7 @@ def _render_dashboard() -> None:
     c2.metric("🧩 총 청크 수", sum(d["chunks"] for d in docs))
 
     if not docs:
-        st.info("아직 색인된 문서가 없습니다. 폴더 색인 또는 업로드로 문서를 추가하세요.")
+        st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
         return
 
     left, right = st.columns([1, 1])
@@ -189,6 +206,11 @@ def _render_dashboard() -> None:
             hide_index=True,
             use_container_width=True,
         )
+
+    days = Counter((d["indexed_at"] or "")[:10] for d in docs if d.get("indexed_at"))
+    if days:
+        st.subheader("일별 색인 추이")
+        st.bar_chart(pd.DataFrame({"문서 수": dict(sorted(days.items()))}))
 
 
 def _fmt_time(ts: datetime) -> str:
@@ -269,7 +291,9 @@ for key, label in PAGES.items():
         st.rerun()
 st.sidebar.divider()
 st.sidebar.caption(f"API: {API}")
-if st.session_state.get("authed") and st.sidebar.button("로그아웃", use_container_width=True):
+if st.session_state.get("authed") and st.sidebar.button(
+    "🚪 로그아웃", use_container_width=True, type="primary"
+):
     st.session_state.authed = False
     st.rerun()
 
@@ -319,9 +343,15 @@ elif st.session_state.page == "se":
         st.rerun()
     mode = st.session_state.search_mode
     if mode == "hybrid":
-        st.caption("🔀 **스마트 검색** — 단어가 안 겹쳐도 *의미*로 찾아요. 예: '돈 벌었나?' → '매출·영업이익' 문서.")
+        st.caption(
+            "🔀 **스마트 검색** — 단어가 안 겹쳐도 *의미·문맥*으로 찾아요(질문처럼 물어봐도 OK).\n\n"
+            "예) `작년 4분기 매출 어땠어?` · `미팅 장소 어디야?` · `개발 환경 세팅 방법` · `돈 얼마 벌었어?`"
+        )
     else:
-        st.caption("🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문서만. 정확한 용어·코드·이름에 강해요.")
+        st.caption(
+            "🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문서만. 정확한 용어·파일명·코드에 강해요.\n\n"
+            "예) `매출` · `sample.pdf`(파일명) · `2024 실습` · `conda`(정확한 단어)"
+        )
 
     # 2) 검색어 + 검색 버튼 (버튼 또는 Enter로 검색)
     with st.form("search_form"):
@@ -358,7 +388,7 @@ elif st.session_state.page == "do":
     else:
         docs = r.json()["documents"]
         if not docs:
-            st.info("아직 업로드된 문서가 없습니다. '📤 업로드' 메뉴에서 파일을 올려보세요.")
+            st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
         else:
             st.caption(f"총 {len(docs)}개 문서")
             for d in docs:

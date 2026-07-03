@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import urllib.request
+
 from fastapi import APIRouter
 
 from doxa import __version__
 from doxa.core.config import get_settings
 from doxa.schemas.common import HealthResponse
+from doxa.search import get_client
 
 router = APIRouter(tags=["health"])
 
@@ -31,3 +34,20 @@ def root() -> dict[str, str]:
         "docs": "/docs",
         "health": "/health",
     }
+
+
+@router.get("/status")
+def status() -> dict[str, bool]:
+    """API·Elasticsearch·Ollama 연결 상태(대시보드용 readiness)."""
+    es = False
+    try:
+        es = bool(get_client().ping())
+    except Exception:
+        pass
+    ollama = False
+    try:
+        with urllib.request.urlopen(f"{get_settings().ollama_host}/api/tags", timeout=2) as r:
+            ollama = r.status == 200
+    except Exception:
+        pass
+    return {"api": True, "elasticsearch": es, "ollama": ollama}
