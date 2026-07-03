@@ -285,22 +285,23 @@ def _render_dashboard() -> None:
     with right:
         st.subheader("문서 누적 추이")
         days = Counter((d["indexed_at"] or "")[:10] for d in docs if d.get("indexed_at"))
-        if days:
-            cum, rows = 0, []
-            for k in sorted(days):
-                cum += days[k]
-                rows.append({"날짜": k, "누적 문서 수": cum})
-            # 날짜(x)를 가로로: 시간축(:T) + labelAngle=0
-            st.altair_chart(
-                alt.Chart(pd.DataFrame(rows)).mark_area(opacity=0.5, line=True).encode(
-                    x=alt.X("날짜:T", title=None, axis=alt.Axis(labelAngle=0, format="%m-%d")),
-                    y=alt.Y("누적 문서 수:Q", title=None),
-                    tooltip=["날짜:T", "누적 문서 수:Q"],
-                ),
-                use_container_width=True,
-            )
-        else:
-            st.caption("색인 시각 정보가 없습니다.")
+        with st.container(border=True):  # 형식 분포와 동일하게 박스로 감쌈
+            if days:
+                cum, rows = 0, []
+                for k in sorted(days):
+                    cum += days[k]
+                    rows.append({"날짜": k, "누적 문서 수": cum})
+                # 날짜(x)를 가로로: 시간축(:T) + labelAngle=0
+                st.altair_chart(
+                    alt.Chart(pd.DataFrame(rows)).mark_area(opacity=0.5, line=True).encode(
+                        x=alt.X("날짜:T", title=None, axis=alt.Axis(labelAngle=0, format="%m-%d")),
+                        y=alt.Y("누적 문서 수:Q", title=None),
+                        tooltip=["날짜:T", "누적 문서 수:Q"],
+                    ).properties(height=340),
+                    use_container_width=True,
+                )
+            else:
+                st.caption("색인 시각 정보가 없습니다.")
 
     # 최근 저장 Top 5 — 전체 폭(하단)이라 긴 파일명도 안 잘림 + 순위(index) 표시
     st.subheader("최근 저장된 파일 Top 5")
