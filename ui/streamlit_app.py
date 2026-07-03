@@ -165,6 +165,24 @@ def render_hits(hits: list[dict], query: str | None = None) -> None:
         st.divider()
 
 
+@st.dialog("🗑️ 삭제한 문서 복구")
+def _restore_dialog() -> None:
+    """실수로 지운 문서 목록을 팝업으로 보여주고 재색인(복구)한다."""
+    trash = st.session_state.get("trash", [])
+    if not trash:
+        st.caption("복구할 삭제 항목이 없습니다. (문서를 삭제하면 여기에 모입니다)")
+        return
+    st.caption("아래 문서를 다시 색인합니다. (세션 동안만 보관)")
+    for i, t in enumerate(trash):
+        c1, c2 = st.columns([5, 1])
+        c1.write(f"📄 {t['filename']}  ·  {len(t['texts'])}청크")
+        if c2.button("↩️ 복구", key=f"rst_{i}", use_container_width=True):
+            requests.post(f"{API}/restore", json={"filename": t["filename"], "texts": t["texts"]})
+            st.session_state.trash = [x for j, x in enumerate(trash) if j != i]
+            st.toast(f"복구됨: {t['filename']}")
+            st.rerun()
+
+
 def _ext(filename: str) -> str:
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else "기타"
 
@@ -214,22 +232,24 @@ def _render_dashboard() -> None:
         st.subheader("문서 형식 분포")
         counts = Counter(_ext(d["filename"]) for d in docs)
         fmt_df = pd.DataFrame({"형식": list(counts), "개수": list(counts.values())})
-        # 가로 막대: 형식 라벨이 y축에 수평으로 → 세로 회전 문제 없음
+        # 도넛: 형식별 '비중'(부분-전체)을 한눈에
         st.altair_chart(
-            alt.Chart(fmt_df).mark_bar().encode(
-                x=alt.X("개수:Q", title=None),
-                y=alt.Y("형식:N", sort="-x", title=None, axis=alt.Axis(labelAngle=0)),
+            alt.Chart(fmt_df).mark_arc(innerRadius=55).encode(
+                theta=alt.Theta("개수:Q"),
+                color=alt.Color("형식:N", legend=alt.Legend(title=None)),
                 tooltip=["형식", "개수"],
             ),
             use_container_width=True,
         )
     with right:
-        st.subheader("일별 색인 추이")
+        st.subheader("문서 누적 추이")
         days = Counter((d["indexed_at"] or "")[:10] for d in docs if d.get("indexed_at"))
         if days:
-            keys = sorted(days)
-            trend = pd.DataFrame({"날짜": keys, "문서 수": [days[k] for k in keys]})
-            st.line_chart(trend, x="날짜", y="문서 수")  # 시계열 → 꺾은선이 직관적
+            cum, rows = 0, []
+            for k in sorted(days):
+                cum += days[k]
+                rows.append({"날짜": k, "누적 문서 수": cum})
+            st.area_chart(pd.DataFrame(rows), x="날짜", y="누적 문서 수")  # 누적=문서고 성장
         else:
             st.caption("색인 시각 정보가 없습니다.")
 
@@ -457,21 +477,11 @@ elif st.session_state.page == "do":
                         st.toast(f"삭제됨: {d['filename']} (복구 가능)")
                         st.rerun()
 
-            # 최근 삭제 — 실수로 지웠을 때 복구(세션 동안 유지)
+            # 복구 버튼 — 목록 박스 우측 하단에 항상 표시, 클릭 시 팝업(복구 리스트)
             trash = st.session_state.get("trash", [])
-            if trash:
-                with st.expander(f"🗑️ 최근 삭제 {len(trash)}건 — 복구하기"):
-                    for i, t in enumerate(trash):
-                        c1, c2 = st.columns([6, 1])
-                        c1.write(f"📄 {t['filename']}  ·  {len(t['texts'])}청크")
-                        if c2.button("↩️ 복구", key=f"restore_{i}", use_container_width=True):
-                            requests.post(
-                                f"{API}/restore",
-                                json={"filename": t["filename"], "texts": t["texts"]},
-                            )
-                            st.session_state.trash = [x for j, x in enumerate(trash) if j != i]
-                            st.toast(f"복구됨: {t['filename']}")
-                            st.rerun()
+            _, rcol = st.columns([3, 1])
+            if rcol.button(f"↩️ 삭제 복구 ({len(trash)})", use_container_width=True):
+                _restore_dialog()
 
             # 미리보기 — 목록에서 👁️ 누른 문서를 바로 아래에 표시
             sel = st.session_state.get("preview")
