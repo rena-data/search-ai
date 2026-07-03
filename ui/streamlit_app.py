@@ -1,17 +1,16 @@
 """DoXA Streamlit UI — FastAPI 백엔드를 호출하는 사용자 화면.
 
-레이아웃:
-- 왼쪽 사이드바: 업로드 / 검색 / 문서 메뉴
-- 우측 하단: 떠 있는 🤖 버튼 → 클릭 시 챗봇 형식으로 AI 답변(RAG)
+- 왼쪽 사이드바: 텍스트 클릭형 메뉴(업로드 / 검색 / 문서)
+- 우측 하단 🤖 버튼 → 카카오톡식 챗봇 창(내 메시지 즉시 표시 후 백그라운드로 답 생성)
+- 챗봇 말풍선은 색을 직접 지정해 다크/라이트 어느 테마에서도 잘 보인다.
 
 실행:  API(uvicorn) + ES/Ollama가 켜진 상태에서
        streamlit run ui/streamlit_app.py
-
-UI는 백엔드 API를 HTTP로만 호출한다(doxa 내부 미import) → 관심사 분리.
 """
 
 from __future__ import annotations
 
+import html
 import os
 
 import requests
@@ -21,30 +20,59 @@ API = os.getenv("DOXA_API_URL", "http://localhost:8000")
 
 st.set_page_config(page_title="DoXA 검색", page_icon="🔎", layout="wide")
 
-# 떠 있는 챗봇 버튼/패널 스타일.
-# ponytail: Streamlit의 `.st-key-<key>` 클래스에 CSS를 얹어 고정 배치한다.
-# 버전이 이 클래스를 바꾸면 위젯이 그냥 본문에 인라인으로 뜬다(기능은 유지).
+# ponytail: Streamlit 내부 클래스(.st-key-*, [data-testid], kind=)에 CSS를 얹는다.
+# 버전이 이 훅을 바꾸면 위젯이 본문에 인라인으로 뜬다(기능은 유지).
 st.markdown(
     """
     <style>
-    .st-key-chat_fab { position: fixed; bottom: 24px; right: 28px; z-index: 1001; }
-    .st-key-chat_fab button {
-        width: 60px; height: 60px; border-radius: 50%; font-size: 26px;
-        box-shadow: 0 4px 14px rgba(0,0,0,.28);
-    }
-    .st-key-chat_panel {
-        position: fixed; bottom: 96px; right: 28px; width: 372px; max-height: 66vh;
-        overflow-y: auto; background: var(--background-color, #fff);
-        border: 1px solid rgba(0,0,0,.12); border-radius: 16px;
-        box-shadow: 0 8px 30px rgba(0,0,0,.18); padding: 14px 16px; z-index: 1000;
-    }
+    /* 사이드바 메뉴: 텍스트 클릭형 (활성=빨강 pill, 나머지=투명 링크) */
+    section[data-testid="stSidebar"] .stButton>button{ justify-content:flex-start; text-align:left; }
+    section[data-testid="stSidebar"] button[kind="secondary"]{ border-color:transparent; background:transparent; font-weight:500; }
+    section[data-testid="stSidebar"] button[kind="secondary"]:hover{ background:rgba(128,128,128,.14); }
+
+    /* 떠 있는 AI 버튼 */
+    .st-key-chat_fab{ position:fixed; bottom:24px; right:28px; z-index:1001; }
+    .st-key-chat_fab button{ width:60px; height:60px; border-radius:50%; font-size:27px;
+        background:#ff4b4b !important; color:#fff !important; border:none !important;
+        box-shadow:0 5px 16px rgba(255,75,75,.45); }
+
+    /* 챗봇 카드 (카카오톡 느낌, 색 직접 지정 → 테마 무관 가독) */
+    .st-key-chat_panel{ position:fixed; bottom:96px; right:28px; width:390px; z-index:1000;
+        background:#b2c7d9; border:1px solid rgba(0,0,0,.18); border-radius:16px;
+        box-shadow:0 14px 44px rgba(0,0,0,.42); padding:0; overflow:hidden; }
+    .st-key-chat_panel [data-testid="stVerticalBlock"]{ gap:0; }
+    .st-key-chat_panel [data-testid="stForm"]{ background:transparent; border:none; padding:8px 10px; }
+
+    .kk-hd{ background:#9bb3c9; color:#1a1a1a; font-weight:700; padding:12px 15px;
+        display:flex; align-items:center; gap:8px; font-size:15px; }
+    .kk-dot{ width:8px; height:8px; border-radius:50%; background:#25c366; }
+    .kk-msgs{ height:min(60vh,520px); overflow-y:auto; padding:14px 12px;
+        display:flex; flex-direction:column; gap:9px; }
+    .kk-row{ display:flex; align-items:flex-end; gap:7px; }
+    .kk-row.me{ flex-direction:row-reverse; }
+    .kk-av{ width:30px; height:30px; flex:0 0 30px; border-radius:11px; background:#fff;
+        display:grid; place-items:center; font-size:16px; }
+    .kk-bub{ max-width:74%; padding:9px 12px; border-radius:14px; font-size:14px; line-height:1.45;
+        word-break:break-word; color:#1a1a1a; }
+    .kk-bub.bot{ background:#fff; border-top-left-radius:4px; }
+    .kk-bub.me{ background:#fee500; border-top-right-radius:4px; }
+    .kk-typing{ color:#888; letter-spacing:3px; }
+    .kk-src{ margin-top:7px; font-size:12px; }
+    .kk-src summary{ cursor:pointer; color:#1f7a4d; }
+    .kk-si{ margin-top:4px; color:#333; }
+    .kk-si b{ color:#111; }
+    @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
+st.session_state.setdefault("page", "up")
 st.session_state.setdefault("chat_open", False)
-st.session_state.setdefault("chat_history", [])  # [(role, text, sources)]
+st.session_state.setdefault("chat_history", [])   # [{"role","text","sources"?}]
+st.session_state.setdefault("chat_pending", None)
+
+PAGES = {"up": "📤 업로드", "se": "🔎 검색", "do": "📄 문서"}
 
 
 def render_hits(hits: list[dict]) -> None:
@@ -55,18 +83,57 @@ def render_hits(hits: list[dict]) -> None:
         st.divider()
 
 
-# ─────────────────────────── 사이드바 메뉴 ───────────────────────────
+def build_chat_html(history: list[dict], pending: str | None) -> str:
+    parts = [
+        '<div class="kk-hd"><span class="kk-dot"></span>🤖 DoXA 도우미</div>',
+        '<div class="kk-msgs">',
+        '<div class="kk-row bot"><div class="kk-av">🤖</div>'
+        '<div class="kk-bub bot">무엇을 도와드릴까요?</div></div>',
+    ]
+    for m in history:
+        text = html.escape(m["text"]).replace("\n", "<br>")
+        if m["role"] == "user":
+            parts.append(f'<div class="kk-row me"><div class="kk-bub me">{text}</div></div>')
+        else:
+            src = ""
+            if m.get("sources"):
+                items = "".join(
+                    f'<div class="kk-si"><b>{html.escape(s["filename"])}</b> · '
+                    f'{html.escape(s["text"][:70])}…</div>'
+                    for s in m["sources"]
+                )
+                src = f'<details class="kk-src"><summary>📎 근거 {len(m["sources"])}건</summary>{items}</details>'
+            parts.append(
+                f'<div class="kk-row bot"><div class="kk-av">🤖</div>'
+                f'<div class="kk-bub bot">{text}{src}</div></div>'
+            )
+    if pending:
+        parts.append(
+            '<div class="kk-row bot"><div class="kk-av">🤖</div>'
+            '<div class="kk-bub bot kk-typing">● ● ●</div></div>'
+        )
+    parts.append("</div>")
+    return "".join(parts)
+
+
+# ─────────────────────────── 사이드바 (텍스트 클릭 메뉴) ───────────────────────────
 st.sidebar.title("🔎 DoXA")
 st.sidebar.caption("Enterprise AI Search")
-page = st.sidebar.radio(
-    "메뉴", ["📤 업로드", "🔎 검색", "📄 문서"], label_visibility="collapsed"
-)
+for key, label in PAGES.items():
+    if st.sidebar.button(
+        label,
+        key=f"nav_{key}",
+        use_container_width=True,
+        type="primary" if st.session_state.page == key else "secondary",
+    ):
+        st.session_state.page = key
+        st.rerun()
 st.sidebar.divider()
 st.sidebar.caption(f"API: {API}")
 st.sidebar.caption("우측 하단 🤖 를 눌러 AI에게 질문하세요.")
 
 # ─────────────────────────── 메인 화면 ───────────────────────────
-if page == "📤 업로드":
+if st.session_state.page == "up":
     st.title("📤 문서 업로드")
     st.caption("올리면 파싱 → OCR → 전처리 → 청킹 → 임베딩 → 색인이 자동 실행됩니다.")
     f = st.file_uploader(
@@ -81,7 +148,7 @@ if page == "📤 업로드":
         else:
             st.error(f"실패 {r.status_code}: {r.text}")
 
-elif page == "🔎 검색":
+elif st.session_state.page == "se":
     st.title("🔎 검색")
     q = st.text_input("검색어", key="search_q")
     mode = st.radio(
@@ -96,7 +163,7 @@ elif page == "🔎 검색":
         else:
             st.error(f"{r.status_code}: {r.text}")
 
-elif page == "📄 문서":
+elif st.session_state.page == "do":
     st.title("📄 문서 미리보기 · 삭제")
     fn = st.text_input("파일명 (예: sample.docx)", key="doc_fn")
     if fn:
@@ -116,41 +183,47 @@ elif page == "📄 문서":
         else:
             st.error(f"{r.status_code}: {r.text}")
 
-# ─────────────────────── 우측 하단 떠 있는 AI 챗봇 ───────────────────────
+# ─────────────────────── 우측 하단 카카오톡식 AI 챗봇 ───────────────────────
 if st.button("✖" if st.session_state.chat_open else "🤖", key="chat_fab", help="AI 도우미"):
     st.session_state.chat_open = not st.session_state.chat_open
+    st.rerun()
 
 if st.session_state.chat_open:
     with st.container(key="chat_panel"):
-        st.markdown("#### 🤖 DoXA 도우미")
-        with st.chat_message("assistant", avatar="🤖"):
-            st.write("무엇을 도와드릴까요?")
-        for role, text, sources in st.session_state.chat_history:
-            with st.chat_message(role, avatar="🤖" if role == "assistant" else "🧑"):
-                st.write(text)
-                if sources:
-                    with st.expander(f"근거 {len(sources)}건"):
-                        for s in sources:
-                            st.markdown(f"**{s['filename']}**")
-                            st.caption(s["text"])
+        st.markdown(
+            build_chat_html(st.session_state.chat_history, st.session_state.chat_pending),
+            unsafe_allow_html=True,
+        )
         with st.form("chat_form", clear_on_submit=True):
-            msg = st.text_input(
+            c1, c2 = st.columns([4, 1])
+            msg = c1.text_input(
                 "메시지", label_visibility="collapsed", placeholder="무엇이든 물어보세요…"
             )
-            sent = st.form_submit_button("보내기", use_container_width=True)
+            sent = c2.form_submit_button("전송", use_container_width=True)
+
+        # 1) 전송 즉시: 내 메시지를 화면에 올리고 rerun (답은 다음 실행에서)
         if sent and msg.strip():
-            st.session_state.chat_history.append(("user", msg, None))
+            st.session_state.chat_history.append({"role": "user", "text": msg.strip()})
+            st.session_state.chat_pending = msg.strip()
+            st.rerun()
+
+        # 2) 대기 중인 질문이 있으면 백그라운드로 답을 받아 붙인다
+        if st.session_state.chat_pending:
+            question = st.session_state.chat_pending
             try:
-                r = requests.get(f"{API}/ask", params={"q": msg, "size": 5}, timeout=180)
+                r = requests.get(f"{API}/ask", params={"q": question, "size": 5}, timeout=180)
                 if r.ok:
                     d = r.json()
                     st.session_state.chat_history.append(
-                        ("assistant", d["answer"], d["sources"])
+                        {"role": "assistant", "text": d["answer"], "sources": d["sources"]}
                     )
                 else:
                     st.session_state.chat_history.append(
-                        ("assistant", f"⚠️ 오류 {r.status_code} — Ollama가 켜져 있나요?", None)
+                        {"role": "assistant", "text": f"⚠️ 오류 {r.status_code} — Ollama가 켜져 있나요?"}
                     )
             except Exception as exc:  # noqa: BLE001
-                st.session_state.chat_history.append(("assistant", f"⚠️ 연결 실패: {exc}", None))
+                st.session_state.chat_history.append(
+                    {"role": "assistant", "text": f"⚠️ 연결 실패: {exc}"}
+                )
+            st.session_state.chat_pending = None
             st.rerun()
