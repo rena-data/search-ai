@@ -89,7 +89,9 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
         '<div class="kk-hd"><span class="kk-dot"></span>🤖 DoXA 도우미</div>',
         '<div class="kk-msgs">',
         '<div class="kk-row bot"><div class="kk-av">🤖</div>'
-        '<div class="kk-bub bot">무엇을 도와드릴까요?</div></div>',
+        '<div class="kk-bub bot">무엇을 도와드릴까요?<br>'
+        '<span style="color:#777;font-size:12px">예) "매출 어때?" · '
+        '"실습이 든 파일 알려줘" · "저장된 파일 몇 개야?"</span></div></div>',
     ]
     for m in history:
         text = html.escape(m["text"]).replace("\n", "<br>")
@@ -141,38 +143,56 @@ for key, label in PAGES.items():
         st.rerun()
 st.sidebar.divider()
 st.sidebar.caption(f"API: {API}")
-st.sidebar.caption("우측 하단 🤖 를 눌러 AI에게 질문하세요.")
 
 # ─────────────────────────── 메인 화면 ───────────────────────────
 if st.session_state.page == "up":
     st.title("📤 문서 업로드")
-    st.caption("올리면 파싱 → OCR → 전처리 → 청킹 → 임베딩 → 색인이 자동 실행됩니다.")
+    st.caption("파일을 올리면 자동으로 검색·AI 답변이 가능한 상태가 됩니다.")
+    with st.expander("어떻게 처리되나요?"):
+        st.markdown(
+            "업로드 → **글자 추출**(PDF·워드·엑셀·이미지 OCR) → **정리·분할** → "
+            "**의미 벡터화** → **검색 색인**. 스캔 이미지의 글자도 읽어냅니다."
+        )
     f = st.file_uploader(
-        "파일 선택", type=["pdf", "docx", "pptx", "xlsx", "png", "jpg", "jpeg"]
+        "파일 선택 (PDF · DOCX · PPTX · XLSX · 이미지)",
+        type=["pdf", "docx", "pptx", "xlsx", "png", "jpg", "jpeg"],
     )
     if f and st.button("업로드", type="primary"):
-        with st.spinner("색인 중..."):
+        with st.spinner("색인 중... (파싱·OCR·임베딩)"):
             r = requests.post(f"{API}/upload", files={"file": (f.name, f.getvalue())})
         if r.ok:
             d = r.json()
             st.success(f"✅ {d['filename']} ({d['filetype']}) — 청크 {d['chunks']}개 색인 완료")
+            st.info("이제 '🔎 검색' 메뉴나 우측 하단 🤖 챗봇에서 이 문서를 찾아보세요.")
         else:
             st.error(f"실패 {r.status_code}: {r.text}")
 
 elif st.session_state.page == "se":
     st.title("🔎 검색")
-    q = st.text_input("검색어", key="search_q")
-    mode = st.radio(
-        "방식", ["hybrid", "bm25"], horizontal=True, help="hybrid=키워드+의미 · bm25=키워드"
-    )
-    if q:
+    st.caption("업로드한 문서에서 관련 내용을 찾습니다.")
+    q = st.text_input("검색어", key="search_q", placeholder="예: 매출, 실습 환경, 회의 일정")
+
+    modes = {"🔀 스마트 검색 (추천)": "hybrid", "🔤 키워드 검색": "bm25"}
+    choice = st.radio("검색 방식", list(modes), horizontal=True)
+    mode = modes[choice]
+    if mode == "hybrid":
+        st.caption("🔀 **스마트 검색** — 단어가 안 겹쳐도 *의미*로 찾아요. 예: '돈 벌었나?' → '매출·영업이익' 문서.")
+    else:
+        st.caption("🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문서만. 정확한 용어·코드·이름에 강해요.")
+
+    if not q:
+        st.info("위에 검색어를 입력하면 결과가 나타납니다.")
+    else:
         r = requests.get(f"{API}/search", params={"q": q, "mode": mode, "size": 10})
-        if r.ok:
-            hits = r.json()["results"]
-            st.caption(f"결과 {len(hits)}건")
-            render_hits(hits)
-        else:
+        if not r.ok:
             st.error(f"{r.status_code}: {r.text}")
+        else:
+            hits = r.json()["results"]
+            if hits:
+                st.caption(f"결과 {len(hits)}건")
+                render_hits(hits)
+            else:
+                st.info("검색 결과가 없습니다. 다른 단어로 시도하거나 '🔀 스마트 검색'을 써보세요.")
 
 elif st.session_state.page == "do":
     st.title("📄 문서 목록")
