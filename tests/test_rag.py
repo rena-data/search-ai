@@ -9,15 +9,24 @@ import pytest
 from doxa.services.rag import build_prompt
 
 
-def test_build_prompt_includes_context_and_question():
-    p = build_prompt("매출 얼마?", [{"text": "매출 100억"}, {"text": "실적 개선"}])
-    assert "매출 100억" in p
-    assert "실적 개선" in p
-    assert "매출 얼마?" in p
+def test_build_prompt_uses_counts_not_filenames():
+    p = build_prompt(
+        "매출이 어느 파일에 있어?",
+        files=[{"filename": "a.pdf", "chunks": 3}, {"filename": "b.pdf", "chunks": 1}],
+        matches=[{"filename": "a.pdf", "matches": 2}],
+        chunks=[{"text": "매출 100억"}],
+    )
+    assert "총 2개" in p                    # 파일 개수
+    assert "1개 파일에서 발견" in p           # 키워드 매칭 파일 수
+    assert "매출 100억" in p                 # 발췌
+    assert "매출이 어느 파일에 있어?" in p     # 질문
+    assert "a.pdf" not in p                 # 파일명은 프롬프트에 넣지 않음(뭉갬 방지)
 
 
-def test_build_prompt_no_context():
-    assert "근거 없음" in build_prompt("질문", [])
+def test_build_prompt_empty():
+    p = build_prompt("질문", files=[], matches=[], chunks=[])
+    assert "근거 없음" in p
+    assert "총 0개" in p
 
 
 def _ollama_up() -> bool:

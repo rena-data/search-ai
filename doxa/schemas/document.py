@@ -45,7 +45,13 @@ class DeleteResponse(BaseModel):
     deleted: int
 
 
+class FileMatch(BaseModel):
+    filename: str
+    matches: int
+
+
 class AskResponse(BaseModel):
     question: str
     answer: str
+    files: list[FileMatch] = []   # 질문 키워드가 매칭된 파일(정확한 구조화 데이터)
     sources: list[SearchHit]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query
 
-from doxa.schemas.document import AskResponse, SearchHit, SearchResponse
+from doxa.schemas.document import AskResponse, FileMatch, SearchHit, SearchResponse
 from doxa.services import documents as svc
 from doxa.services import rag
 
@@ -32,5 +32,6 @@ def ask(
     return AskResponse(
         question=result["question"],
         answer=result["answer"],
+        files=[FileMatch(**f) for f in result["files"]],
         sources=[SearchHit(**s) for s in result["sources"]],
     )

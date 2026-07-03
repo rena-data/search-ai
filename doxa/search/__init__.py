@@ -4,6 +4,7 @@ from doxa.search.client import get_client
 from doxa.search.index import build_mapping, create_index, delete_index
 from doxa.search.store import (
     delete_document,
+    files_matching,
     get_document,
     index_chunks,
     list_documents,
@@ -23,5 +24,6 @@ __all__ = [
     "rrf_merge",
     "get_document",
     "list_documents",
+    "files_matching",
     "delete_document",
 ]

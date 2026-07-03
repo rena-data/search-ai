@@ -112,6 +112,22 @@ def list_documents(client: Elasticsearch, name: str, size: int = 1000) -> list[d
     return [{"filename": b["key"], "chunks": b["doc_count"]} for b in buckets]
 
 
+def files_matching(client: Elasticsearch, name: str, query: str, size: int = 50) -> list[dict]:
+    """키워드(query)가 매칭되는 파일별 매칭 청크 수를 반환한다(BM25 + 파일명 집계)."""
+    if not client.indices.exists(index=name):
+        return []
+    resp = client.search(
+        index=name,
+        size=0,
+        query={"match": {"text": query}},
+        aggs={"files": {"terms": {"field": "filename", "size": size}}},
+    )
+    return [
+        {"filename": b["key"], "matches": b["doc_count"]}
+        for b in resp["aggregations"]["files"]["buckets"]
+    ]
+
+
 def delete_document(client: Elasticsearch, name: str, filename: str) -> int:
     """특정 문서의 모든 청크를 삭제한다. 삭제 건수 반환."""
     resp = client.delete_by_query(

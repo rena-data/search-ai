@@ -96,6 +96,16 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
         if m["role"] == "user":
             parts.append(f'<div class="kk-row me"><div class="kk-bub me">{text}</div></div>')
         else:
+            files_html = ""
+            if m.get("files"):
+                fitems = "".join(
+                    f'<div class="kk-si"><b>📄 {html.escape(f["filename"])}</b> · 매칭 {f["matches"]}건</div>'
+                    for f in m["files"]
+                )
+                files_html = (
+                    f'<details class="kk-src" open><summary>📁 관련 파일 {len(m["files"])}개</summary>'
+                    f"{fitems}</details>"
+                )
             src = ""
             if m.get("sources"):
                 items = "".join(
@@ -106,7 +116,7 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
                 src = f'<details class="kk-src"><summary>📎 근거 {len(m["sources"])}건</summary>{items}</details>'
             parts.append(
                 f'<div class="kk-row bot"><div class="kk-av">🤖</div>'
-                f'<div class="kk-bub bot">{text}{src}</div></div>'
+                f'<div class="kk-bub bot">{text}{files_html}{src}</div></div>'
             )
     if pending:
         parts.append(
@@ -222,7 +232,12 @@ if st.session_state.chat_open:
                 if r.ok:
                     d = r.json()
                     st.session_state.chat_history.append(
-                        {"role": "assistant", "text": d["answer"], "sources": d["sources"]}
+                        {
+                            "role": "assistant",
+                            "text": d["answer"],
+                            "sources": d["sources"],
+                            "files": d.get("files", []),
+                        }
                     )
                 else:
                     st.session_state.chat_history.append(

@@ -23,6 +23,7 @@ from doxa.search import (
     search_bm25,
     search_hybrid,
 )
+from doxa.search import files_matching as _files_matching_es
 from doxa.search import list_documents as _list_documents_es
 
 
@@ -60,6 +61,11 @@ def search(query: str, mode: str = "hybrid", size: int = 5) -> list[dict]:
 def list_documents() -> list[dict]:
     """업로드된 문서 목록(파일명 + 청크 수)."""
     return _list_documents_es(get_client(), _index())
+
+
+def files_for_query(query: str) -> list[dict]:
+    """키워드가 매칭되는 파일별 매칭 수."""
+    return _files_matching_es(get_client(), _index(), query)
 
 
 def fetch_document(filename: str) -> list[dict]:
