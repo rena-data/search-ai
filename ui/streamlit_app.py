@@ -18,6 +18,7 @@ from collections import Counter
 from datetime import datetime
 from urllib.parse import quote
 
+import altair as alt
 import pandas as pd
 import requests
 import streamlit as st
@@ -111,6 +112,10 @@ st.markdown(
     .kpi .ic{ font-size:19px; opacity:.85; }
     .kpi .num{ font-size:30px; font-weight:800; line-height:1.15; margin-top:4px; }
     .kpi .lbl{ font-size:12.5px; opacity:.65; margin-top:1px; }
+    /* 문서 목록 스크롤 박스: 스크롤바 항상 보이게(스크롤 가능함을 인지) */
+    .st-key-doclist ::-webkit-scrollbar{ width:11px; }
+    .st-key-doclist ::-webkit-scrollbar-thumb{ background:rgba(128,128,128,.55); border-radius:6px; }
+    .st-key-doclist ::-webkit-scrollbar-track{ background:rgba(128,128,128,.14); }
     .kk-src{ margin-top:7px; font-size:12px; }
     .kk-src summary{ cursor:pointer; color:#1f7a4d; }
     .kk-si{ margin-top:4px; color:#333; }
@@ -134,25 +139,29 @@ if UPLOAD_ENABLED:
     PAGES = {"dash": "📊 대시보드", "up": "📤 업로드", "se": "🔎 검색", "do": "📄 문서"}
 
 
-def _highlight(text: str, query: str) -> str:
-    """검색어 토큰을 결과 본문에서 <mark>로 강조(HTML 이스케이프 후 치환)."""
-    escaped = html.escape(text)
-    terms = sorted({t for t in re.split(r"\s+", query.strip()) if t}, key=len, reverse=True)
-    for term in terms:
-        escaped = re.sub(
-            f"({re.escape(html.escape(term))})", r"<mark>\1</mark>", escaped, flags=re.IGNORECASE
-        )
-    return escaped.replace("\n", "<br>")
+def _text_html(text: str, query: str | None) -> str:
+    """본문을 '있는 그대로'(마크다운 미해석) 보여주는 HTML. 검색어는 <mark>로 강조.
+
+    st.html은 마크다운을 해석하지 않으므로 .md의 #·* 같은 기호가 원문 그대로 보인다.
+    """
+    body = html.escape(text)
+    if query:
+        terms = sorted({t for t in re.split(r"\s+", query.strip()) if t}, key=len, reverse=True)
+        for term in terms:
+            body = re.sub(
+                f"({re.escape(html.escape(term))})", r"<mark>\1</mark>", body, flags=re.IGNORECASE
+            )
+    return (
+        '<div style="white-space:pre-wrap; word-break:break-word; '
+        f'font-size:14px; line-height:1.6">{body}</div>'
+    )
 
 
 def render_hits(hits: list[dict], query: str | None = None) -> None:
     for h in hits:
         score = f"{h['score']:.3f}" if h.get("score") is not None else "-"
         st.markdown(f"**📄 {h['filename']}**  ·  score `{score}`")
-        if query:
-            st.markdown(_highlight(h["text"], query), unsafe_allow_html=True)
-        else:
-            st.write(h["text"])
+        st.html(_text_html(h["text"], query))
         st.divider()
 
 
@@ -204,12 +213,23 @@ def _render_dashboard() -> None:
     with left:
         st.subheader("문서 형식 분포")
         counts = Counter(_ext(d["filename"]) for d in docs)
-        st.bar_chart(pd.DataFrame({"개수": dict(counts)}))
+        fmt_df = pd.DataFrame({"형식": list(counts), "개수": list(counts.values())})
+        # 가로 막대: 형식 라벨이 y축에 수평으로 → 세로 회전 문제 없음
+        st.altair_chart(
+            alt.Chart(fmt_df).mark_bar().encode(
+                x=alt.X("개수:Q", title=None),
+                y=alt.Y("형식:N", sort="-x", title=None, axis=alt.Axis(labelAngle=0)),
+                tooltip=["형식", "개수"],
+            ),
+            use_container_width=True,
+        )
     with right:
         st.subheader("일별 색인 추이")
         days = Counter((d["indexed_at"] or "")[:10] for d in docs if d.get("indexed_at"))
         if days:
-            st.bar_chart(pd.DataFrame({"문서 수": dict(sorted(days.items()))}))
+            keys = sorted(days)
+            trend = pd.DataFrame({"날짜": keys, "문서 수": [days[k] for k in keys]})
+            st.line_chart(trend, x="날짜", y="문서 수")  # 시계열 → 꺾은선이 직관적
         else:
             st.caption("색인 시각 정보가 없습니다.")
 
@@ -412,17 +432,41 @@ elif st.session_state.page == "do":
         if not docs:
             st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
         else:
-            st.caption(f"총 {len(docs)}개 문서 · 목록에서 삭제, 아래에서 미리보기")
+            st.caption(f"총 {len(docs)}개 문서 · ↕ 목록 안에서 스크롤 · 삭제해도 아래에서 복구 가능")
 
             # 문서 목록 — 고정 높이 스크롤 박스(약 20개 보이고 나머지는 마우스 스크롤)
-            with st.container(height=560, border=True):
+            with st.container(height=560, border=True, key="doclist"):
                 for d in docs:
                     c1, c2 = st.columns([6, 1])
                     c1.markdown(f"📄 {d['filename']}  ·  청크 {d['chunk_count']}")
                     if c2.button("🗑️", key=f"del_{d['filename']}", help="삭제", use_container_width=True):
+                        # 복구용으로 청크 텍스트를 세션에 보관한 뒤 삭제(최근 10건)
+                        pr = requests.get(f"{API}/document/{quote(d['filename'], safe='/')}")
+                        if pr.ok:
+                            texts = [c["text"] for c in pr.json()["chunks"]]
+                            st.session_state.trash = (
+                                [{"filename": d["filename"], "texts": texts}]
+                                + st.session_state.get("trash", [])
+                            )[:10]
                         requests.delete(f"{API}/document/{quote(d['filename'], safe='/')}")
-                        st.toast(f"삭제됨: {d['filename']}")
+                        st.toast(f"삭제됨: {d['filename']} (복구 가능)")
                         st.rerun()
+
+            # 최근 삭제 — 실수로 지웠을 때 복구(세션 동안 유지)
+            trash = st.session_state.get("trash", [])
+            if trash:
+                with st.expander(f"🗑️ 최근 삭제 {len(trash)}건 — 복구하기"):
+                    for i, t in enumerate(trash):
+                        c1, c2 = st.columns([6, 1])
+                        c1.write(f"📄 {t['filename']}  ·  {len(t['texts'])}청크")
+                        if c2.button("↩️ 복구", key=f"restore_{i}", use_container_width=True):
+                            requests.post(
+                                f"{API}/restore",
+                                json={"filename": t["filename"], "texts": t["texts"]},
+                            )
+                            st.session_state.trash = [x for j, x in enumerate(trash) if j != i]
+                            st.toast(f"복구됨: {t['filename']}")
+                            st.rerun()
 
             # 미리보기 — 선택란을 목록 박스 바로 아래에 둬서 쉽게 보이게
             sel = st.selectbox("👁️ 미리볼 문서 선택", ["—"] + [d["filename"] for d in docs])

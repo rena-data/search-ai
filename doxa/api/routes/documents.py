@@ -14,12 +14,19 @@ from doxa.schemas.document import (
     DocumentListResponse,
     DocumentResponse,
     DocumentSummary,
+    RestoreRequest,
     SearchHit,
     UploadResponse,
 )
 from doxa.services import documents as svc
 
 router = APIRouter(tags=["documents"])
+
+
+@router.post("/restore", response_model=UploadResponse)
+def restore(req: RestoreRequest) -> UploadResponse:
+    """삭제한 문서를 보관해 둔 텍스트로 복구(재색인)한다."""
+    return UploadResponse(**svc.restore_document(req.filename, req.texts))
 
 
 @router.get("/documents", response_model=DocumentListResponse)

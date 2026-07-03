@@ -46,6 +46,11 @@ class DeleteResponse(BaseModel):
     deleted: int
 
 
+class RestoreRequest(BaseModel):
+    filename: str
+    texts: list[str]
+
+
 class FileMatch(BaseModel):
     filename: str
     matches: int

@@ -99,3 +99,18 @@ def fetch_document(filename: str) -> list[dict]:
 def remove_document(filename: str) -> int:
     """문서의 모든 청크 삭제. 삭제 건수 반환."""
     return delete_document(get_client(), _index(), filename)
+
+
+def restore_document(filename: str, texts: list[str]) -> dict:
+    """삭제 취소(복구) — 보관해 둔 청크 텍스트를 다시 임베딩·색인한다."""
+    filetype = filename.rsplit(".", 1)[-1].lower() if "." in filename else "unknown"
+    chunks = build_chunks(filename, texts)
+    if not chunks:
+        return {"filename": filename, "filetype": filetype, "chunk_count": 0}
+    embedder = get_embedder()
+    vectors = embedder.embed([c.text for c in chunks])
+    client = get_client()
+    create_index(client, _index(), embedder.dimension)
+    delete_document(client, _index(), filename)  # 중복 방지
+    n = index_chunks(client, _index(), chunks, vectors)
+    return {"filename": filename, "filetype": filetype, "chunk_count": n}
