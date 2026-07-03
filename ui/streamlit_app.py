@@ -437,9 +437,12 @@ elif st.session_state.page == "do":
             # 문서 목록 — 고정 높이 스크롤 박스(약 20개 보이고 나머지는 마우스 스크롤)
             with st.container(height=560, border=True, key="doclist"):
                 for d in docs:
-                    c1, c2 = st.columns([6, 1])
+                    c1, c2, c3 = st.columns([5, 1, 1])
                     c1.markdown(f"📄 {d['filename']}  ·  청크 {d['chunk_count']}")
-                    if c2.button("🗑️", key=f"del_{d['filename']}", help="삭제", use_container_width=True):
+                    if c2.button("👁️", key=f"prev_{d['filename']}", help="미리보기", use_container_width=True):
+                        st.session_state.preview = d["filename"]
+                        st.rerun()
+                    if c3.button("🗑️", key=f"del_{d['filename']}", help="삭제", use_container_width=True):
                         # 복구용으로 청크 텍스트를 세션에 보관한 뒤 삭제(최근 10건)
                         pr = requests.get(f"{API}/document/{quote(d['filename'], safe='/')}")
                         if pr.ok:
@@ -449,6 +452,8 @@ elif st.session_state.page == "do":
                                 + st.session_state.get("trash", [])
                             )[:10]
                         requests.delete(f"{API}/document/{quote(d['filename'], safe='/')}")
+                        if st.session_state.get("preview") == d["filename"]:
+                            st.session_state.preview = None  # 미리보던 문서 삭제 시 닫기
                         st.toast(f"삭제됨: {d['filename']} (복구 가능)")
                         st.rerun()
 
@@ -468,9 +473,14 @@ elif st.session_state.page == "do":
                             st.toast(f"복구됨: {t['filename']}")
                             st.rerun()
 
-            # 미리보기 — 선택란을 목록 박스 바로 아래에 둬서 쉽게 보이게
-            sel = st.selectbox("👁️ 미리볼 문서 선택", ["—"] + [d["filename"] for d in docs])
-            if sel and sel != "—":
+            # 미리보기 — 목록에서 👁️ 누른 문서를 바로 아래에 표시
+            sel = st.session_state.get("preview")
+            if sel:
+                head, close = st.columns([6, 1])
+                head.subheader(f"👁️ {sel}")
+                if close.button("✖ 닫기", use_container_width=True):
+                    st.session_state.preview = None
+                    st.rerun()
                 pr = requests.get(f"{API}/document/{quote(sel, safe='/')}")
                 if pr.ok:
                     render_hits(pr.json()["chunks"])
