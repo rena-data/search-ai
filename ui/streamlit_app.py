@@ -158,10 +158,41 @@ def _text_html(text: str, query: str | None) -> str:
 
 
 def render_hits(hits: list[dict], query: str | None = None) -> None:
+    """청크 전체 표시(문서 미리보기용)."""
     for h in hits:
         score = f"{h['score']:.3f}" if h.get("score") is not None else "-"
         st.markdown(f"**📄 {h['filename']}**  ·  score `{score}`")
         st.html(_text_html(h["text"], query))
+        st.divider()
+
+
+def _snippet(text: str, query: str, width: int = 170) -> str:
+    """검색어 주변만 잘라낸 짧은 발췌. 문자열 매칭이 없으면(의미검색 등) 앞부분."""
+    low = text.lower()
+    pos = -1
+    for t in (t for t in re.split(r"\s+", (query or "").strip()) if t):
+        p = low.find(t.lower())
+        if p != -1:
+            pos = p
+            break
+    if pos == -1:
+        return text[:width] + ("…" if len(text) > width else "")
+    start, end = max(0, pos - width // 2), min(len(text), pos + width // 2)
+    return ("…" if start else "") + text[start:end] + ("…" if end < len(text) else "")
+
+
+def render_search_results(hits: list[dict], query: str) -> None:
+    """검색 결과: 키워드 주변 발췌만 + 전체는 문서 미리보기로 연결."""
+    for h in hits:
+        score = f"{h['score']:.3f}" if h.get("score") is not None else "-"
+        c1, c2 = st.columns([5, 1])
+        with c1:
+            st.markdown(f"**📄 {h['filename']}**  ·  score `{score}`")
+            st.html(_text_html(_snippet(h["text"], query), query))
+        if c2.button("📄 미리보기", key=f"goprev_{h['id']}", use_container_width=True):
+            st.session_state.preview = h["filename"]  # 문서 페이지에서 이 문서 미리보기
+            st.session_state.page = "do"
+            st.rerun()
         st.divider()
 
 
@@ -232,13 +263,16 @@ def _render_dashboard() -> None:
         st.subheader("문서 형식 분포")
         counts = Counter(_ext(d["filename"]) for d in docs)
         fmt_df = pd.DataFrame({"형식": list(counts), "개수": list(counts.values())})
-        # 도넛: 형식별 '비중'(부분-전체)을 한눈에
+        fmt_df["label"] = [f"{f} {n}" for f, n in zip(fmt_df["형식"], fmt_df["개수"])]
+        # 도넛 + 각 조각 밖에 '형식 개수' 라벨 직접 표기(범례 없이도 직관적)
+        base = alt.Chart(fmt_df).encode(
+            theta=alt.Theta("개수:Q", stack=True),
+            color=alt.Color("형식:N", legend=None),
+            tooltip=["형식", "개수"],
+        )
         st.altair_chart(
-            alt.Chart(fmt_df).mark_arc(innerRadius=55).encode(
-                theta=alt.Theta("개수:Q"),
-                color=alt.Color("형식:N", legend=alt.Legend(title=None)),
-                tooltip=["형식", "개수"],
-            ),
+            base.mark_arc(innerRadius=45, outerRadius=85)
+            + base.mark_text(radius=104, fontSize=11).encode(text="label:N"),
             use_container_width=True,
         )
     with right:
@@ -249,7 +283,15 @@ def _render_dashboard() -> None:
             for k in sorted(days):
                 cum += days[k]
                 rows.append({"날짜": k, "누적 문서 수": cum})
-            st.area_chart(pd.DataFrame(rows), x="날짜", y="누적 문서 수")  # 누적=문서고 성장
+            # 날짜(x)를 가로로: 시간축(:T) + labelAngle=0
+            st.altair_chart(
+                alt.Chart(pd.DataFrame(rows)).mark_area(opacity=0.5, line=True).encode(
+                    x=alt.X("날짜:T", title=None, axis=alt.Axis(labelAngle=0, format="%m-%d")),
+                    y=alt.Y("누적 문서 수:Q", title=None),
+                    tooltip=["날짜:T", "누적 문서 수:Q"],
+                ),
+                use_container_width=True,
+            )
         else:
             st.caption("색인 시각 정보가 없습니다.")
 
@@ -393,12 +435,16 @@ elif st.session_state.page == "se":
         type="primary" if st.session_state.search_mode == "hybrid" else "secondary",
     ):
         st.session_state.search_mode = "hybrid"
+        st.session_state.active_q = ""       # 모드 바꾸면 이전 검색어·미리보기 초기화
+        st.session_state.preview = None
         st.rerun()
     if b2.button(
         "🔤 키워드 검색", use_container_width=True,
         type="primary" if st.session_state.search_mode == "bm25" else "secondary",
     ):
         st.session_state.search_mode = "bm25"
+        st.session_state.active_q = ""
+        st.session_state.preview = None
         st.rerun()
     mode = st.session_state.search_mode
     with st.container(border=True):
@@ -436,8 +482,8 @@ elif st.session_state.page == "se":
         else:
             hits = r.json()["results"]
             if hits:
-                st.caption(f"결과 {len(hits)}건")
-                render_hits(hits, query=q)
+                st.caption(f"결과 {len(hits)}건 · 키워드 주변 발췌 · 전체는 📄 문서 미리보기")
+                render_search_results(hits, q)
             else:
                 st.info("검색 결과가 없습니다. 다른 단어로 시도하거나 '🔀 스마트 검색'을 써보세요.")
 
