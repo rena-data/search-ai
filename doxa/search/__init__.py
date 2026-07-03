@@ -1,0 +1,23 @@
+"""검색 계층: Elasticsearch 클라이언트 · 인덱스 · 색인/검색."""
+
+from doxa.search.client import get_client
+from doxa.search.index import build_mapping, create_index, delete_index
+from doxa.search.store import (
+    delete_document,
+    index_chunks,
+    rrf_merge,
+    search_bm25,
+    search_hybrid,
+)
+
+__all__ = [
+    "get_client",
+    "build_mapping",
+    "create_index",
+    "delete_index",
+    "index_chunks",
+    "search_bm25",
+    "search_hybrid",
+    "rrf_merge",
+    "delete_document",
+]

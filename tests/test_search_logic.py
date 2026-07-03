@@ -1,0 +1,34 @@
+"""검색 계층의 '인프라 없이 되는' 순수 로직 테스트 (매핑·RRF·청크)."""
+
+from __future__ import annotations
+
+from doxa.models.chunk import Chunk, build_chunks
+from doxa.search.index import build_mapping
+from doxa.search.store import rrf_merge
+
+
+def test_chunk_id():
+    assert Chunk(filename="a.pdf", index=2, text="x").id() == "a.pdf#2"
+
+
+def test_build_chunks():
+    chunks = build_chunks("a.pdf", ["첫째", "둘째"])
+    assert [c.index for c in chunks] == [0, 1]
+    assert chunks[1].text == "둘째"
+
+
+def test_build_mapping():
+    m = build_mapping(384)
+    assert m["properties"]["embedding"]["dims"] == 384
+    assert m["properties"]["embedding"]["similarity"] == "cosine"
+    assert m["properties"]["text"]["type"] == "text"
+    assert m["properties"]["filename"]["type"] == "keyword"
+
+
+def test_rrf_merge_prefers_agreement():
+    # 'b'는 두 순위 모두 상위 → 최종 1등
+    assert rrf_merge(["a", "b", "c"], ["b", "d", "a"])[0] == "b"
+
+
+def test_rrf_merge_single_ranking():
+    assert rrf_merge(["x", "y"], []) == ["x", "y"]

@@ -1,0 +1,97 @@
+"""색인(bulk) 및 검색(BM25 / 하이브리드).
+
+- BM25: 키워드가 겹치는 문서를 찾음(정확한 단어 매칭에 강함).
+- 하이브리드: BM25 + 벡터(kNN) 두 순위를 RRF로 합쳐 재정렬(키워드 + 의미 둘 다 반영).
+"""
+
+from __future__ import annotations
+
+from elasticsearch import Elasticsearch
+from elasticsearch.helpers import bulk
+
+from doxa.models.chunk import Chunk
+
+
+def index_chunks(
+    client: Elasticsearch,
+    name: str,
+    chunks: list[Chunk],
+    embeddings: list[list[float]] | None = None,
+) -> int:
+    """청크들을 bulk 색인한다. embeddings가 주어지면 벡터도 함께 저장. 저장 건수 반환."""
+    actions = []
+    for i, ch in enumerate(chunks):
+        source = {"filename": ch.filename, "index": ch.index, "text": ch.text}
+        if embeddings is not None:
+            source["embedding"] = embeddings[i]
+        actions.append({"_index": name, "_id": ch.id(), "_source": source})
+
+    ok, _ = bulk(client, actions)
+    client.indices.refresh(index=name)
+    return ok
+
+
+def _hit(h: dict) -> dict:
+    src = h["_source"]
+    return {
+        "id": h["_id"],
+        "score": h.get("_score"),
+        "filename": src["filename"],
+        "text": src["text"],
+    }
+
+
+def search_bm25(client: Elasticsearch, name: str, query: str, size: int = 5) -> list[dict]:
+    """키워드(BM25) 검색."""
+    resp = client.search(index=name, query={"match": {"text": query}}, size=size)
+    return [_hit(h) for h in resp["hits"]["hits"]]
+
+
+def rrf_merge(bm25_ids: list[str], knn_ids: list[str], k: int = 60) -> list[str]:
+    """Reciprocal Rank Fusion — 두 순위를 합쳐 재정렬한 id 리스트를 반환한다.
+
+    각 순위에서 등수가 높을수록(=앞일수록) 큰 점수를 받고, 두 순위 모두에서
+    상위인 문서가 최종 상위가 된다.
+    """
+    scores: dict[str, float] = {}
+    for ranking in (bm25_ids, knn_ids):
+        for rank, _id in enumerate(ranking):
+            scores[_id] = scores.get(_id, 0.0) + 1.0 / (k + rank + 1)
+    return sorted(scores, key=lambda i: scores[i], reverse=True)
+
+
+def search_hybrid(
+    client: Elasticsearch,
+    name: str,
+    query: str,
+    query_vector: list[float],
+    size: int = 5,
+) -> list[dict]:
+    """BM25 + 벡터(kNN)를 RRF로 합친 하이브리드 검색."""
+    pool = size * 3
+    bm25 = client.search(
+        index=name, query={"match": {"text": query}}, size=pool
+    )["hits"]["hits"]
+    knn = client.search(
+        index=name,
+        knn={
+            "field": "embedding",
+            "query_vector": query_vector,
+            "k": pool,
+            "num_candidates": max(pool * 2, 50),
+        },
+        size=pool,
+    )["hits"]["hits"]
+
+    by_id = {h["_id"]: _hit(h) for h in (*bm25, *knn)}
+    order = rrf_merge([h["_id"] for h in bm25], [h["_id"] for h in knn])
+    return [by_id[i] for i in order[:size]]
+
+
+def delete_document(client: Elasticsearch, name: str, filename: str) -> int:
+    """특정 문서의 모든 청크를 삭제한다. 삭제 건수 반환."""
+    resp = client.delete_by_query(
+        index=name, query={"term": {"filename": filename}}, ignore_unavailable=True
+    )
+    client.indices.refresh(index=name)
+    return resp.get("deleted", 0)

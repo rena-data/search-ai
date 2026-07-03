@@ -37,7 +37,7 @@ flowchart LR
 
     subgraph Ingest["📥 색인 파이프라인"]
       direction TB
-      P[Parser] --> O[OCR] --> C[Text Cleaning] --> CH[Chunking] --> E[Embedding · BGE-M3] --> ES[(Elasticsearch)]
+      P[Parser] --> O[OCR] --> C[Text Cleaning] --> CH[Chunking] --> E[Embedding · ko-sroberta] --> ES[(Elasticsearch)]
     end
 
     subgraph Query["💬 질의 · RAG"]
@@ -72,7 +72,7 @@ flowchart LR
 | **2** | 2·3 | 샘플 생성기 + Parser 4종(PDF/DOCX/PPTX/XLSX) + 메타데이터 | ✅ 완료 |
 | **3** | 4 | OCR(Tesseract·이미지/스캔PDF·후처리) | ✅ 완료 |
 | **4** | 5·6 | 텍스트 전처리 + Chunking(문단·슬라이딩 윈도우) | ✅ 완료 |
-| 5 | 7·8 | Embedding(BGE-M3) + Elasticsearch | ⬜ 예정 |
+| **5** | 7·8 | Embedding(ko-sroberta) + Elasticsearch(BM25·하이브리드) | ✅ 완료 |
 | 6 | 9 | FastAPI 통합(upload/search/document) | ⬜ 예정 |
 | 7 | 10 | RAG(retrieve → prompt → LLM → answer) | ⬜ 예정 |
 | 8 | 11 | Streamlit UI | ⬜ 예정 |
@@ -85,7 +85,7 @@ flowchart LR
 
 ## 🧰 기술 스택
 Python 3.11 · FastAPI · Streamlit · Elasticsearch 8.x · PyMuPDF/pdfplumber ·
-python-docx/pptx · openpyxl · Tesseract(→PaddleOCR) · SentenceTransformers(BGE-M3) ·
+python-docx/pptx · openpyxl · Tesseract(→PaddleOCR) · SentenceTransformers(ko-sroberta) ·
 Ollama(→OpenAI 선택) · Docker
 
 선정 근거: [docs/adr/0001-tech-stack-selection.md](docs/adr/0001-tech-stack-selection.md) ·
@@ -107,6 +107,9 @@ docker compose up --build api       # (선택) Docker 실행
 > `brew install tesseract` 후 `kor.traineddata` 설치(또는 `brew install tesseract-lang`).
 > 없으면 자동으로 영어(eng)로 폴백하고 경고 로그를 남깁니다.
 
+> 🔎 **검색(Elasticsearch) 사용:** `docker compose up -d elasticsearch` 로 ES를 띄운 뒤 색인/검색.
+> 첫 임베딩 시 한글 모델(~440MB)이 자동 다운로드됩니다.
+
 ## 📁 구조
 ```
 doxa/            # 애플리케이션 패키지
@@ -118,6 +121,8 @@ doxa/            # 애플리케이션 패키지
   ocr/           # OCR 엔진(Tesseract) + 후처리
   preprocess.py  # 텍스트 정리(특수문자·공백·머리글/바닥글·중복·문단)
   chunking.py    # 청킹(문단 기준·슬라이딩 윈도우)
+  embedding.py   # 임베딩(ko-sroberta, 로컬)
+  search/        # Elasticsearch 색인·BM25·하이브리드 검색
 scripts/         # 샘플 문서 생성기
 docs/            # 아키텍처 · ADR · 백로그
 tests/           # pytest

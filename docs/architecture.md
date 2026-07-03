@@ -20,8 +20,8 @@
 │ use-case   doxa/services   오케스트레이션 (ingest·search·rag)     │  ← Sprint 5~7
 │ adapter    doxa/parsers    포맷별 파서 (ABC + 구현)               │  ← Sprint 2
 │            doxa/ocr        OCR 엔진 (ABC: Tesseract→Paddle)       │  ✅ Sprint 3
-│            doxa/embedding  임베딩 (BGE-M3 / OpenAI)               │  ← Sprint 5
-│            doxa/search     Elasticsearch 색인/검색                │  ← Sprint 5
+│            doxa/embedding  임베딩 (ko-sroberta, 로컬)              │  ✅ Sprint 5
+│            doxa/search     Elasticsearch 색인/검색                │  ✅ Sprint 5
 │            doxa/llm        LLM 제공자 (Ollama/OpenAI)             │  ← Sprint 7
 │ models     doxa/models     Document · Chunk 등 핵심 모델/엔티티     │  ← Sprint 2
 │ cross      doxa/core       config · logging · exceptions          │  ← Sprint 1 (완료)
@@ -40,7 +40,7 @@ flowchart TD
       P --> O[OCR]
       O --> C[Text Cleaning]
       C --> CH[Chunking]
-      CH --> E[Embedding · BGE-M3]
+      CH --> E[Embedding · ko-sroberta]
       E --> ES[(Elasticsearch)]
     end
 
@@ -56,7 +56,7 @@ flowchart TD
 
 ## 5. 기술 스택 (요약)
 FastAPI · Streamlit · Elasticsearch 8.x · PyMuPDF/pdfplumber · python-docx/pptx · openpyxl ·
-Tesseract(→ PaddleOCR) · SentenceTransformers(BGE-M3) · Ollama(→ OpenAI 선택) · Docker.
+Tesseract(→ PaddleOCR) · SentenceTransformers(ko-sroberta) · Ollama(→ OpenAI 선택) · Docker.
 결정 근거는 [ADR-0001](adr/0001-tech-stack-selection.md) 참조.
 
 ## 6. 실행 (Sprint 1 기준)

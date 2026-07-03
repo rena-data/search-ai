@@ -1,0 +1,40 @@
+"""인덱스 매핑 및 생성/삭제.
+
+한 문서(=청크)에 ``text``(BM25 키워드 검색)와 ``embedding``(dense_vector, 코사인 kNN)을
+함께 둬서 두 방식(키워드 + 의미)을 모두 지원한다. 한글 형태소 분석(nori)은 ES 플러그인이
+필요해 지금은 기본 분석기를 쓴다(필요해지면 nori로 업그레이드).
+"""
+
+from __future__ import annotations
+
+from elasticsearch import Elasticsearch
+
+
+def build_mapping(dim: int) -> dict:
+    """청크 인덱스 매핑(벡터 차원 dim)을 만든다."""
+    return {
+        "properties": {
+            "filename": {"type": "keyword"},
+            "index": {"type": "integer"},
+            "text": {"type": "text"},
+            "embedding": {
+                "type": "dense_vector",
+                "dims": dim,
+                "index": True,
+                "similarity": "cosine",
+            },
+        }
+    }
+
+
+def create_index(client: Elasticsearch, name: str, dim: int) -> bool:
+    """인덱스가 없으면 생성한다. 새로 만들었으면 True."""
+    if client.indices.exists(index=name):
+        return False
+    client.indices.create(index=name, mappings=build_mapping(dim))
+    return True
+
+
+def delete_index(client: Elasticsearch, name: str) -> None:
+    """인덱스를 삭제한다(없어도 오류 없음)."""
+    client.indices.delete(index=name, ignore_unavailable=True)

@@ -9,7 +9,7 @@
 | **2 ✅** | 2,3 | 샘플 생성기 + Parser(PDF/DOCX/PPTX/XLSX) + 메타데이터 |
 | **3 ✅** | 4 | OCR(Tesseract 추상화·이미지/스캔PDF 폴백·후처리) |
 | **4 ✅** | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(문단·슬라이딩) |
-| 5 | 7,8 | Embedding(BGE-M3) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
+| **5 ✅** | 7,8 | Embedding(ko-sroberta) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
 | 6 | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
 | 7 | 10 | RAG(retrieve → prompt → Ollama → answer) |
 | 8 | 11 | Streamlit UI(업로드·검색·AI답변·미리보기) |
@@ -41,6 +41,14 @@
 - **DOXA-16** feat(preprocess): 반복 머리글/바닥글 제거(페이지 빈도 기반)
 - **DOXA-17** feat(chunking): 문단 기준 + 슬라이딩 윈도우(overlap)
 - **DOXA-18** test: 전처리·청킹
+
+## Sprint 5 티켓
+- **DOXA-19** feat(models): Chunk 모델 + build_chunks
+- **DOXA-20** feat(embedding): 로컬 임베더(ko-sroberta, lazy 로딩, 모델 교체)
+- **DOXA-21** feat(search): ES 클라이언트·인덱스 매핑(text + dense_vector)·생성/삭제
+- **DOXA-22** feat(search): bulk 색인, BM25 검색, RRF 하이브리드, 문서 삭제
+- **DOXA-23** chore: docker-compose에 Elasticsearch 추가
+- **DOXA-24** test: 매핑·RRF·청크 유닛 + 임베딩(스킵가능) + ES 통합(스킵가능)
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약

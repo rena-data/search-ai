@@ -10,7 +10,7 @@
 | 영역 | 선택 | 대안 | 근거 |
 |---|---|---|---|
 | LLM(RAG) | **Ollama(로컬)** 기본, `LLMProvider` 뒤 OpenAI 선택 | OpenAI 단독 | 비용 0·데이터 외부유출 0. GPU 없어도 Mac Metal/CPU로 데모 가능. 리뷰어가 API 키 없이 실행. |
-| 임베딩 | **BGE-M3(sentence-transformers, 로컬)** | OpenAI Embedding | 한국어 강함, dense+sparse 하이브리드 한 모델, 무료. |
+| 임베딩 | **jhgan/ko-sroberta-multitask(로컬, 768-dim, ~440MB)** | BGE-M3(2.2GB)·multilingual-e5·OpenAI | 한글 의미 분리력 우수(데모에서 무관 문서 0.03), prefix 불필요, 노트북에서 가벼움. 무거운 다국어는 e5/bge-m3로 교체. |
 | OCR | **Tesseract(kor)** 기본, `OCREngine` 뒤 PaddleOCR 선택 | PaddleOCR 단독 | 이미 설치·무료·입문 난이도 낮음. 표 인식이 필요해지는 Phase 4에서 PaddleOCR로 교체. |
 | 검색엔진 | **Elasticsearch 8.x**(단일노드·security off, 로컬 docker) | OpenSearch | BM25+kNN 하이브리드, 자료 풍부, 무료 로컬 실행. |
 | 패키징 | **requirements.txt**(런타임/개발 분리) | poetry/uv | 기존 프로젝트 관례 일치, lock/editable install 불필요. |
