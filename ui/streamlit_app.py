@@ -18,6 +18,10 @@ import requests
 import streamlit as st
 
 API = os.getenv("DOXA_API_URL", "http://localhost:8000")
+# 검색 전용 모드: DOXA_UPLOAD_ENABLED=false 면 업로드 탭을 숨긴다(폴더 자동색인 운영 시).
+UPLOAD_ENABLED = os.getenv("DOXA_UPLOAD_ENABLED", "true").strip().lower() not in (
+    "false", "0", "no", "off",
+)
 
 st.set_page_config(page_title="DoXA 검색", page_icon="🔎", layout="wide")
 
@@ -68,12 +72,16 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.session_state.setdefault("page", "up")
+st.session_state.setdefault("page", "up" if UPLOAD_ENABLED else "se")
+if not UPLOAD_ENABLED and st.session_state.page == "up":
+    st.session_state.page = "se"
 st.session_state.setdefault("chat_open", False)
 st.session_state.setdefault("chat_history", [])   # [{"role","text","sources"?}]
 st.session_state.setdefault("chat_pending", None)
 
-PAGES = {"up": "📤 업로드", "se": "🔎 검색", "do": "📄 문서"}
+PAGES = {"se": "🔎 검색", "do": "📄 문서"}
+if UPLOAD_ENABLED:
+    PAGES = {"up": "📤 업로드", **PAGES}
 
 
 def render_hits(hits: list[dict]) -> None:

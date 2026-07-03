@@ -126,6 +126,19 @@ curl -X DELETE localhost:8000/document/문서.pdf           # 문서 삭제
 # 대화형 문서: http://localhost:8000/docs
 ```
 
+### 📂 폴더 자동 색인 (실무형: 업로드 대신 서버 경로 연결)
+```bash
+# 폴더의 문서를 스캔해 자동 색인 (증분 + 삭제 동기화)
+python -m scripts.ingest_folder /path/to/문서폴더 --recursive
+#  경로 생략 시 DOXA_DOCS_DIR(기본 data/inbox) 사용
+
+# 검색 전용 UI (업로드 탭 숨김)
+DOXA_UPLOAD_ENABLED=false streamlit run ui/streamlit_app.py
+```
+- 안 바뀐 파일은 **건너뛰고**, 폴더에서 사라진 파일은 색인에서도 **제거**(동기화)합니다.
+- 문서 식별자는 폴더 기준 상대경로라 하위 폴더 파일도 구분됩니다.
+- cron/스케줄러에 걸면 주기적 자동 동기화가 됩니다.
+
 ## 📁 구조
 ```
 doxa/            # 애플리케이션 패키지
@@ -142,7 +155,7 @@ doxa/            # 애플리케이션 패키지
   search/        # Elasticsearch 색인·BM25·하이브리드 검색
   services/      # 유스케이스(업로드 색인 파이프라인·검색 오케스트레이션)
 ui/              # Streamlit 사용자 UI (백엔드 API 호출)
-scripts/         # 샘플 문서 생성기·검색 데모
+scripts/         # 샘플 생성기 · 검색 데모 · 폴더 자동색인(ingest_folder)
 docs/            # 아키텍처 · ADR · 백로그
 tests/           # pytest
 ```
