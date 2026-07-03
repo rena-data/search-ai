@@ -36,17 +36,17 @@ def ingest_file(path: Path, filename: str) -> dict:
     doc = parse_document(path)  # 지원 안 하는 형식이면 ParserError → 422
     text = preprocess_pages(doc.pages)
     chunks = build_chunks(filename, chunk_by_window(text))
+
+    client = get_client()
+    delete_document(client, _index(), filename)  # 재업로드 시 기존 청크 항상 먼저 제거
     if not chunks:
-        return {"filename": filename, "filetype": doc.filetype, "chunks": 0}
+        return {"filename": filename, "filetype": doc.filetype, "chunk_count": 0}
 
     embedder = get_embedder()
     vectors = embedder.embed([c.text for c in chunks])
-
-    client = get_client()
-    create_index(client, _index(), embedder.dimension)   # 없으면 생성
-    delete_document(client, _index(), filename)           # 재업로드 시 기존 청크 교체
+    create_index(client, _index(), embedder.dimension)  # 없으면 생성
     n = index_chunks(client, _index(), chunks, vectors)
-    return {"filename": filename, "filetype": doc.filetype, "chunks": n}
+    return {"filename": filename, "filetype": doc.filetype, "chunk_count": n}
 
 
 def search(query: str, mode: str = "hybrid", size: int = 5) -> list[dict]:

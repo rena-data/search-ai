@@ -19,7 +19,7 @@
 │ contract   doxa/schemas    Pydantic DTO (요청/응답 계약)          │
 │ use-case   doxa/services   오케스트레이션 (ingest·search)         │  ✅ Sprint 6
 │ adapter    doxa/parsers    포맷별 파서 (ABC + 구현)               │  ← Sprint 2
-│            doxa/ocr        OCR 엔진 (ABC: Tesseract→Paddle)       │  ✅ Sprint 3
+│            doxa/ocr        OCR 엔진 (Tesseract, concrete)         │  ✅ Sprint 3
 │            doxa/embedding  임베딩 (ko-sroberta, 로컬)              │  ✅ Sprint 5
 │            doxa/search     Elasticsearch 색인/검색                │  ✅ Sprint 5
 │            doxa/llm        LLM (Ollama, 로컬)                     │  ✅ Sprint 7

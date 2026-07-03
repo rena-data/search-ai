@@ -1,16 +1,19 @@
-"""OCR 계층: 엔진(포트) + Tesseract 구현 + 후처리."""
+"""OCR 계층: Tesseract 엔진 + 후처리.
+
+구현이 지금은 Tesseract 하나뿐이라 추상 인터페이스는 두지 않는다(llm/embedding과 동일한
+YAGNI 원칙). PaddleOCR 등 두 번째 백엔드가 실제로 필요해지면 그때 포트를 추출한다.
+"""
 
 from functools import lru_cache
 
-from doxa.ocr.base import OCREngine
 from doxa.ocr.postprocess import clean_ocr_text
 from doxa.ocr.tesseract import TesseractEngine
 
 
 @lru_cache
-def get_ocr_engine() -> OCREngine:
-    """기본 OCR 엔진(캐시된 싱글턴). 나중에 PaddleOCR 등으로 교체 지점."""
+def get_ocr_engine() -> TesseractEngine:
+    """기본 OCR 엔진(캐시된 싱글턴)."""
     return TesseractEngine()
 
 
-__all__ = ["OCREngine", "TesseractEngine", "clean_ocr_text", "get_ocr_engine"]
+__all__ = ["TesseractEngine", "clean_ocr_text", "get_ocr_engine"]

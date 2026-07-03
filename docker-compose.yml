@@ -9,7 +9,7 @@ services:
       xpack.security.enabled: "false"        # 개발용: 보안 비활성
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"      # 노트북 메모리 절약
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"   # 로컬 전용(보안 비활성 개발 ES → 외부 노출 금지)
     healthcheck:
       test: ["CMD-SHELL", "curl -s http://localhost:9200 >/dev/null || exit 1"]
       interval: 10s
@@ -21,7 +21,7 @@ services:
       context: .
       dockerfile: docker/api.Dockerfile
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # 로컬 전용(API 자체 인증 없음 → 외부 노출 금지)
     environment:
       DOXA_APP_ENV: local
       DOXA_LOG_LEVEL: INFO

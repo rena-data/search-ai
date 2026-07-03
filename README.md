@@ -91,7 +91,7 @@ Ollama(→OpenAI 선택) · Docker
 선정 근거: [docs/adr/0001-tech-stack-selection.md](docs/adr/0001-tech-stack-selection.md) ·
 아키텍처 상세: [docs/architecture.md](docs/architecture.md)
 
-## 🚀 실행 (현재: Sprint 1 스캐폴드)
+## 🚀 실행
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
@@ -129,6 +129,9 @@ curl -X DELETE localhost:8000/document/문서.pdf           # 문서 삭제
 > 🔒 **UI 로그인(보안):** 접속 시 아이디/비밀번호 필요 — 기본 `admin` / `doxa1234` (**반드시 변경**).
 > 변경: `DOXA_LOGIN_USER`, `DOXA_LOGIN_PW`. 로그인 끄기: `DOXA_AUTH_ENABLED=false`.
 > (데모용 단순 인증. 실무에선 SSO/LDAP 연동 권장)
+>
+> ⚠️ **이 로그인은 UI(Streamlit)만 보호합니다.** FastAPI(:8000)에는 자체 인증이 없으므로
+> 외부에 노출하면 안 됩니다(docker-compose는 loopback 바인딩). 운영에선 API에도 인증(API 키/SSO)이 필요합니다.
 
 ### 📂 폴더 자동 색인 (실무형: 업로드 대신 서버 경로 연결)
 ```bash

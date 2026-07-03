@@ -70,6 +70,9 @@ st.markdown(
     section[data-testid="stSidebar"] .stButton>button{ justify-content:flex-start; text-align:left; }
     section[data-testid="stSidebar"] button[kind="secondary"]{ border-color:transparent; background:transparent; font-weight:500; }
     section[data-testid="stSidebar"] button[kind="secondary"]:hover{ background:rgba(128,128,128,.14); }
+    /* 로그아웃: 활성 메뉴(채운 빨강)와 구분되는 테두리 버튼 */
+    section[data-testid="stSidebar"] .st-key-logout button{ border:1px solid rgba(128,128,128,.5) !important; background:transparent !important; justify-content:center !important; color:inherit !important; }
+    section[data-testid="stSidebar"] .st-key-logout button:hover{ border-color:#ff4b4b !important; color:#ff4b4b !important; }
 
     /* 떠 있는 AI 버튼 */
     .st-key-chat_fab{ position:fixed; bottom:24px; right:28px; z-index:1001; }
@@ -177,7 +180,7 @@ def _render_dashboard() -> None:
 
     c1, c2 = st.columns(2)
     c1.metric("📄 문서 수", len(docs))
-    c2.metric("🧩 총 청크 수", sum(d["chunks"] for d in docs))
+    c2.metric("🧩 총 청크 수", sum(d["chunk_count"] for d in docs))
 
     if not docs:
         st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
@@ -197,7 +200,7 @@ def _render_dashboard() -> None:
                     {
                         "파일": d["filename"],
                         "형식": _ext(d["filename"]),
-                        "청크": d["chunks"],
+                        "청크": d["chunk_count"],
                         "저장시각": (d.get("indexed_at") or "-")[:19].replace("T", " "),
                     }
                     for d in recent
@@ -292,7 +295,7 @@ for key, label in PAGES.items():
 st.sidebar.divider()
 st.sidebar.caption(f"API: {API}")
 if st.session_state.get("authed") and st.sidebar.button(
-    "🚪 로그아웃", use_container_width=True, type="primary"
+    "🚪 로그아웃", key="logout", use_container_width=True
 ):
     st.session_state.authed = False
     st.rerun()
@@ -311,14 +314,14 @@ elif st.session_state.page == "up":
     f = st.file_uploader(
         "파일 선택 (PDF · DOCX · PPTX · XLSX · CSV · MD · HWP · 이미지)",
         type=["pdf", "docx", "pptx", "xlsx", "csv", "md", "markdown", "hwp",
-              "png", "jpg", "jpeg"],
+              "png", "jpg", "jpeg", "tiff", "bmp"],
     )
     if f and st.button("업로드", type="primary"):
         with st.spinner("색인 중... (파싱·OCR·임베딩)"):
             r = requests.post(f"{API}/upload", files={"file": (f.name, f.getvalue())})
         if r.ok:
             d = r.json()
-            st.success(f"✅ {d['filename']} ({d['filetype']}) — 청크 {d['chunks']}개 색인 완료")
+            st.success(f"✅ {d['filename']} ({d['filetype']}) — 청크 {d['chunk_count']}개 색인 완료")
             st.info("이제 '🔎 검색' 메뉴나 우측 하단 🤖 챗봇에서 이 문서를 찾아보세요.")
         else:
             st.error(f"실패 {r.status_code}: {r.text}")
@@ -393,15 +396,15 @@ elif st.session_state.page == "do":
             st.caption(f"총 {len(docs)}개 문서")
             for d in docs:
                 c1, c2 = st.columns([5, 1])
-                c1.markdown(f"**📄 {d['filename']}**  ·  청크 {d['chunks']}개")
+                c1.markdown(f"**📄 {d['filename']}**  ·  청크 {d['chunk_count']}개")
                 if c2.button("🗑️ 삭제", key=f"del_{d['filename']}", use_container_width=True):
-                    requests.delete(f"{API}/document/{quote(d['filename'], safe='')}")
+                    requests.delete(f"{API}/document/{quote(d['filename'], safe='/')}")
                     st.toast(f"삭제됨: {d['filename']}")
                     st.rerun()
             st.divider()
             sel = st.selectbox("미리보기할 문서", ["—"] + [d["filename"] for d in docs])
             if sel and sel != "—":
-                pr = requests.get(f"{API}/document/{quote(sel, safe='')}")
+                pr = requests.get(f"{API}/document/{quote(sel, safe='/')}")
                 if pr.ok:
                     render_hits(pr.json()["chunks"])
 

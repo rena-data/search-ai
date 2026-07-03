@@ -14,12 +14,11 @@ from PIL import Image
 
 from doxa.core.config import get_settings
 from doxa.core.exceptions import OCRError
-from doxa.ocr.base import OCREngine
 
 logger = logging.getLogger(__name__)
 
 
-class TesseractEngine(OCREngine):
+class TesseractEngine:
     def __init__(self, lang: str | None = None) -> None:
         requested = (lang or get_settings().ocr_lang).split("+")
         try:

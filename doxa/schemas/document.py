@@ -8,7 +8,7 @@ from pydantic import BaseModel
 class UploadResponse(BaseModel):
     filename: str
     filetype: str
-    chunks: int
+    chunk_count: int
 
 
 class SearchHit(BaseModel):
@@ -32,7 +32,7 @@ class DocumentResponse(BaseModel):
 
 class DocumentSummary(BaseModel):
     filename: str
-    chunks: int
+    chunk_count: int
     indexed_at: str | None = None
 
 

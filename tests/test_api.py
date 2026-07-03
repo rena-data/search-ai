@@ -35,7 +35,7 @@ def test_full_document_flow(client, tmp_path):
     body = r.json()
     assert body["filename"] == FILENAME
     assert body["filetype"] == "docx"
-    assert body["chunks"] >= 1
+    assert body["chunk_count"] >= 1
 
     # 2) 검색(BM25) → 방금 올린 문서가 결과에 있어야
     r = client.get("/search", params={"q": "매출", "mode": "bm25"})

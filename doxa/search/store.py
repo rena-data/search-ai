@@ -46,6 +46,8 @@ def _hit(h: dict) -> dict:
 
 def search_bm25(client: Elasticsearch, name: str, query: str, size: int = 5) -> list[dict]:
     """키워드(BM25) 검색."""
+    if not client.indices.exists(index=name):  # 색인 전(빈 시스템)이면 빈 결과
+        return []
     resp = client.search(index=name, query={"match": {"text": query}}, size=size)
     return [_hit(h) for h in resp["hits"]["hits"]]
 
@@ -71,6 +73,8 @@ def search_hybrid(
     size: int = 5,
 ) -> list[dict]:
     """BM25 + 벡터(kNN)를 RRF로 합친 하이브리드 검색."""
+    if not client.indices.exists(index=name):
+        return []
     pool = size * 3
     bm25 = client.search(
         index=name, query={"match": {"text": query}}, size=pool
@@ -91,8 +95,10 @@ def search_hybrid(
     return [by_id[i] for i in order[:size]]
 
 
-def get_document(client: Elasticsearch, name: str, filename: str, size: int = 100) -> list[dict]:
+def get_document(client: Elasticsearch, name: str, filename: str, size: int = 10000) -> list[dict]:
     """특정 문서의 청크들을 순번대로 반환한다."""
+    if not client.indices.exists(index=name):
+        return []
     resp = client.search(
         index=name,
         query={"term": {"filename": filename}},
@@ -120,7 +126,7 @@ def list_documents(client: Elasticsearch, name: str, size: int = 1000) -> list[d
     return [
         {
             "filename": b["key"],
-            "chunks": b["doc_count"],
+            "chunk_count": b["doc_count"],
             "indexed_at": b["last"].get("value_as_string"),
         }
         for b in buckets

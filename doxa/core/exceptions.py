@@ -49,6 +49,13 @@ class LLMError(DoxaError):
     code = "llm_error"
 
 
+class NotFoundError(DoxaError):
+    """요청한 리소스를 찾을 수 없습니다."""
+
+    status_code = 404
+    code = "not_found"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """``DoxaError`` → ``ErrorResponse``(JSON) 변환 핸들러를 등록한다."""
 

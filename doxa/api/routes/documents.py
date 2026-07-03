@@ -6,8 +6,9 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, UploadFile
 
+from doxa.core.exceptions import NotFoundError
 from doxa.schemas.document import (
     DeleteResponse,
     DocumentListResponse,
@@ -38,23 +39,24 @@ def upload(file: UploadFile = File(...)) -> UploadResponse:
     실행해 이벤트 루프를 막지 않는다.
     """
     filename = file.filename or "unknown"
-    suffix = Path(filename).suffix
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        shutil.copyfileobj(file.file, tmp)
-        tmp_path = Path(tmp.name)
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=Path(filename).suffix)
+    tmp_path = Path(tmp.name)  # 즉시 확보 → copy 실패해도 finally에서 정리됨
     try:
+        with tmp:
+            shutil.copyfileobj(file.file, tmp)
         result = svc.ingest_file(tmp_path, filename)
     finally:
         tmp_path.unlink(missing_ok=True)
     return UploadResponse(**result)
 
 
-@router.get("/document/{filename}", response_model=DocumentResponse)
+# {filename:path}: 폴더 재귀 색인의 상대경로(하위폴더/파일.pdf)처럼 slash 포함 식별자 허용
+@router.get("/document/{filename:path}", response_model=DocumentResponse)
 def get_document(filename: str) -> DocumentResponse:
-    """색인된 문서의 청크 목록. 없으면 404."""
+    """색인된 문서의 청크 목록. 없으면 404(ErrorResponse 봉투)."""
     chunks = svc.fetch_document(filename)
     if not chunks:
-        raise HTTPException(status_code=404, detail=f"문서 없음: {filename}")
+        raise NotFoundError(f"문서를 찾을 수 없습니다: {filename}")
     return DocumentResponse(
         filename=filename,
         chunk_count=len(chunks),
@@ -62,7 +64,7 @@ def get_document(filename: str) -> DocumentResponse:
     )
 
 
-@router.delete("/document/{filename}", response_model=DeleteResponse)
+@router.delete("/document/{filename:path}", response_model=DeleteResponse)
 def delete_document(filename: str) -> DeleteResponse:
     """문서의 모든 청크를 삭제한다."""
     return DeleteResponse(filename=filename, deleted=svc.remove_document(filename))
