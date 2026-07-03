@@ -18,13 +18,13 @@
 │ delivery   doxa/api        FastAPI 라우터 · 미들웨어 · 예외핸들러  │
 │ contract   doxa/schemas    Pydantic DTO (요청/응답 계약)          │
 │ use-case   doxa/services   오케스트레이션 (ingest·search)         │  ✅ Sprint 6
-│ adapter    doxa/parsers    포맷별 파서 (ABC + 구현)               │  ← Sprint 2
+│ adapter    doxa/parsers    포맷별 파서 8종 (ABC + 구현)           │  ✅ Sprint 2·확장
 │            doxa/ocr        OCR 엔진 (Tesseract, concrete)         │  ✅ Sprint 3
 │            doxa/embedding  임베딩 (ko-sroberta, 로컬)              │  ✅ Sprint 5
 │            doxa/search     Elasticsearch 색인/검색                │  ✅ Sprint 5
 │            doxa/llm        LLM (Ollama, 로컬)                     │  ✅ Sprint 7
-│ models     doxa/models     Document · Chunk 등 핵심 모델/엔티티     │  ← Sprint 2
-│ cross      doxa/core       config · logging · exceptions          │  ← Sprint 1 (완료)
+│ models     doxa/models     Document · Chunk 등 핵심 모델/엔티티     │  ✅ Sprint 2
+│ cross      doxa/core       config · logging · exceptions          │  ✅ Sprint 1
 └─────────────────────────────────────────────────────────────┘
 ```
 > Sprint 1에서는 `api`·`core`·`schemas`만 구현. 나머지는 해당 Phase Sprint에서 추가한다.

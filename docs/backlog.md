@@ -67,6 +67,15 @@
 - **DOXA-34** feat(ui): 백엔드 API(HTTP)만 호출(관심사 분리), API URL 환경변수화
 - **DOXA-35** docs: 실행법(uvicorn + streamlit) 안내
 
+## 로드맵 외 추가 작업 (사용자 요청, ✅ 완료)
+- **DOXA-36** feat(parsers): CSV·Markdown·HWP 파서 추가(총 8종), `~$`/숨김 파일 제외
+- **DOXA-37** feat(scripts): 폴더 자동 색인(ingest_folder) — 증분·삭제 동기화·다중 폴더(콤마/다중 인자)
+- **DOXA-38** feat(api/services): GET /documents 목록, 키워드→파일 집계, 색인 시각(indexed_at)
+- **DOXA-39** feat(ui): 대시보드(지표 카드·형식 분포·최근 저장 Top5·시스템 상태·일별 색인 추이)
+- **DOXA-40** feat(ui): 로그인(hmac)·로그아웃, 검색 방식 버튼·키워드 하이라이트, 카카오톡식 챗봇(시각·날짜·미저장 안내)
+- **DOXA-41** feat(search): 한글 형태소(nori)로 BM25·키워드 추출 정확도 개선, 채팅 형식 LLM(유출 방지)
+- **DOXA-42** fix: 시니어 리뷰 13건(인덱스 가드·404 봉투·chunk_count 통일·slash 경로·OCR concrete·API 노출 등)
+
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약
 - [ ] 로깅 · 예외 처리

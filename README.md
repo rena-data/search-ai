@@ -1,9 +1,12 @@
 # 🔎 DoXA — Enterprise AI Search
 
-사내 문서(PDF · Word · PPT · Excel · 이미지)를 업로드하면 **OCR · 파싱 · 임베딩**을 거쳐
-**검색 + AI(RAG) 답변**을 제공하는 엔터프라이즈 문서 검색 시스템.
+사내 문서(PDF · Word · PPT · Excel · CSV · Markdown · HWP · 이미지)를 **폴더 색인 또는 업로드**하면
+**OCR · 파싱 · 임베딩**을 거쳐 **검색 + AI(RAG) 답변**을 제공하는 엔터프라이즈 문서 검색 시스템.
 
-> 📌 개인 포트폴리오 프로젝트 · **전 구간 로컬/무료(비용 0)** · 온프레미스(데이터 외부 유출 0) 지향.
+> 📌 개인 학습/포트폴리오 프로젝트 · **전 구간 로컬/무료(비용 0)** · 온프레미스(데이터 외부 유출 0) 지향.
+
+**주요 기능:** 8개 포맷 파서 · 스캔 OCR(한글) · 하이브리드(키워드+의미) 검색 · RAG 챗봇 ·
+폴더 자동 색인(증분·삭제 동기화) · 대시보드 · 로그인
 
 ---
 
@@ -79,14 +82,15 @@ flowchart LR
 | 9 | 12·13 | Docker Compose 전체 + 로깅/모니터링 | ⬜ 예정 |
 | 10 | 14·15 | 성능 개선 + README 마감 | ⬜ 예정 |
 
+> 그 외(로드맵 확장): CSV/Markdown/HWP 파서 · 폴더 자동 색인 · 검색 하이라이트 · 대시보드 · 로그인 · 문서 관리 UI
 > 상세 백로그: [docs/backlog.md](docs/backlog.md)
 
 ---
 
 ## 🧰 기술 스택
-Python 3.11 · FastAPI · Streamlit · Elasticsearch 8.x · PyMuPDF/pdfplumber ·
-python-docx/pptx · openpyxl · Tesseract(→PaddleOCR) · SentenceTransformers(ko-sroberta) ·
-Ollama(→OpenAI 선택) · Docker
+Python 3.11 · FastAPI · Streamlit · Elasticsearch 8.x(nori 한글 형태소) · PyMuPDF ·
+python-docx/pptx · openpyxl · olefile(HWP) · Tesseract(→PaddleOCR) ·
+SentenceTransformers(ko-sroberta) · Ollama(qwen2.5, →OpenAI 선택) · Docker
 
 선정 근거: [docs/adr/0001-tech-stack-selection.md](docs/adr/0001-tech-stack-selection.md) ·
 아키텍처 상세: [docs/architecture.md](docs/architecture.md)

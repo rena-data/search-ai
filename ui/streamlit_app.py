@@ -412,16 +412,20 @@ elif st.session_state.page == "do":
         if not docs:
             st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
         else:
-            st.caption(f"총 {len(docs)}개 문서")
-            for d in docs:
-                c1, c2 = st.columns([5, 1])
-                c1.markdown(f"**📄 {d['filename']}**  ·  청크 {d['chunk_count']}개")
-                if c2.button("🗑️ 삭제", key=f"del_{d['filename']}", use_container_width=True):
-                    requests.delete(f"{API}/document/{quote(d['filename'], safe='/')}")
-                    st.toast(f"삭제됨: {d['filename']}")
-                    st.rerun()
-            st.divider()
-            sel = st.selectbox("미리보기할 문서", ["—"] + [d["filename"] for d in docs])
+            st.caption(f"총 {len(docs)}개 문서 · 목록에서 삭제, 아래에서 미리보기")
+
+            # 문서 목록 — 고정 높이 스크롤 박스(약 20개 보이고 나머지는 마우스 스크롤)
+            with st.container(height=560, border=True):
+                for d in docs:
+                    c1, c2 = st.columns([6, 1])
+                    c1.markdown(f"📄 {d['filename']}  ·  청크 {d['chunk_count']}")
+                    if c2.button("🗑️", key=f"del_{d['filename']}", help="삭제", use_container_width=True):
+                        requests.delete(f"{API}/document/{quote(d['filename'], safe='/')}")
+                        st.toast(f"삭제됨: {d['filename']}")
+                        st.rerun()
+
+            # 미리보기 — 선택란을 목록 박스 바로 아래에 둬서 쉽게 보이게
+            sel = st.selectbox("👁️ 미리볼 문서 선택", ["—"] + [d["filename"] for d in docs])
             if sel and sel != "—":
                 pr = requests.get(f"{API}/document/{quote(sel, safe='/')}")
                 if pr.ok:
