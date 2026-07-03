@@ -345,16 +345,14 @@ elif st.session_state.page == "se":
         st.session_state.search_mode = "bm25"
         st.rerun()
     mode = st.session_state.search_mode
-    if mode == "hybrid":
-        st.caption(
-            "🔀 **스마트 검색** — 단어가 안 겹쳐도 *의미·문맥*으로 찾아요(질문처럼 물어봐도 OK).\n\n"
-            "예) `작년 4분기 매출 어땠어?` · `미팅 장소 어디야?` · `개발 환경 세팅 방법` · `돈 얼마 벌었어?`"
-        )
-    else:
-        st.caption(
-            "🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문서만. 정확한 용어·파일명·코드에 강해요.\n\n"
-            "예) `매출` · `sample.pdf`(파일명) · `2024 실습` · `conda`(정확한 단어)"
-        )
+    with st.container(border=True):
+        if mode == "hybrid":
+            st.markdown("🔀 **스마트 검색** — 단어가 안 겹쳐도 *의미·문맥*으로 찾아요(질문처럼 물어봐도 OK).")
+            st.caption("예) `작년 4분기 매출 어땠어?` · `미팅 장소 어디야?` · `개발 환경 세팅 방법` · `돈 얼마 벌었어?`")
+        else:
+            st.markdown("🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문서만. 정확한 용어·파일명·코드에 강해요.")
+            st.caption("예) `매출` · `sample.pdf`(파일명) · `2024 실습` · `conda`(정확한 단어)")
+        st.caption("💡 검색어를 입력하고 🔍 검색(또는 Enter) · 검색어는 결과에서 **노란색**으로 강조돼요.")
 
     # 2) 검색어 + 검색 버튼 (버튼 또는 Enter로 검색)
     with st.form("search_form"):
@@ -368,9 +366,7 @@ elif st.session_state.page == "se":
         if c2.form_submit_button("🔍 검색", use_container_width=True, type="primary"):
             st.session_state.active_q = typed.strip()
     q = st.session_state.get("active_q", "")
-    if not q:
-        st.info("검색어를 입력하고 🔍 검색(또는 Enter). 검색어는 결과에서 노란색으로 강조됩니다.")
-    else:
+    if q:
         r = requests.get(f"{API}/search", params={"q": q, "mode": mode, "size": 10})
         if not r.ok:
             st.error(f"{r.status_code}: {r.text}")
