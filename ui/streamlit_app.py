@@ -206,28 +206,30 @@ def _render_dashboard() -> None:
         counts = Counter(_ext(d["filename"]) for d in docs)
         st.bar_chart(pd.DataFrame({"개수": dict(counts)}))
     with right:
-        st.subheader("최근 저장된 파일 Top 5")
-        recent = sorted(docs, key=lambda d: d.get("indexed_at") or "", reverse=True)[:5]
-        st.dataframe(
-            pd.DataFrame(
-                [
-                    {
-                        "파일": d["filename"],
-                        "형식": _ext(d["filename"]),
-                        "청크": d["chunk_count"],
-                        "저장시각": (d.get("indexed_at") or "-")[:19].replace("T", " "),
-                    }
-                    for d in recent
-                ]
-            ),
-            hide_index=True,
-            use_container_width=True,
-        )
-
-    days = Counter((d["indexed_at"] or "")[:10] for d in docs if d.get("indexed_at"))
-    if days:
         st.subheader("일별 색인 추이")
-        st.bar_chart(pd.DataFrame({"문서 수": dict(sorted(days.items()))}))
+        days = Counter((d["indexed_at"] or "")[:10] for d in docs if d.get("indexed_at"))
+        if days:
+            st.bar_chart(pd.DataFrame({"문서 수": dict(sorted(days.items()))}))
+        else:
+            st.caption("색인 시각 정보가 없습니다.")
+
+    # 최근 저장 Top 5 — 전체 폭(하단)이라 긴 파일명도 안 잘림 + 순위(index) 표시
+    st.subheader("최근 저장된 파일 Top 5")
+    recent = sorted(docs, key=lambda d: d.get("indexed_at") or "", reverse=True)[:5]
+    df = pd.DataFrame(
+        [
+            {
+                "파일": d["filename"],
+                "형식": _ext(d["filename"]),
+                "청크": d["chunk_count"],
+                "저장시각": (d.get("indexed_at") or "-")[:19].replace("T", " "),
+            }
+            for d in recent
+        ]
+    )
+    df.index = range(1, len(df) + 1)
+    df.index.name = "순위"
+    st.dataframe(df, use_container_width=True)
 
 
 def _fmt_time(ts: datetime) -> str:
