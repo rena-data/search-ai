@@ -263,16 +263,17 @@ def _render_dashboard() -> None:
         st.subheader("문서 형식 분포")
         counts = Counter(_ext(d["filename"]) for d in docs)
         fmt_df = pd.DataFrame({"형식": list(counts), "개수": list(counts.values())})
-        fmt_df["label"] = [f"{f} {n}" for f, n in zip(fmt_df["형식"], fmt_df["개수"])]
-        # 도넛 + 각 조각 밖에 '형식 개수' 라벨 직접 표기(범례 없이도 직관적)
+        # 도넛(크게·안쪽 구멍 얇게) + 우측 범례 복원 + 각 조각에 개수 표기
         base = alt.Chart(fmt_df).encode(
             theta=alt.Theta("개수:Q", stack=True),
-            color=alt.Color("형식:N", legend=None),
+            color=alt.Color("형식:N", legend=alt.Legend(title="형식")),
             tooltip=["형식", "개수"],
         )
         st.altair_chart(
-            base.mark_arc(innerRadius=45, outerRadius=85)
-            + base.mark_text(radius=104, fontSize=11).encode(text="label:N"),
+            (
+                base.mark_arc(innerRadius=35, outerRadius=100)
+                + base.mark_text(radius=118, fontSize=12).encode(text="개수:Q")
+            ).properties(height=300),
             use_container_width=True,
         )
     with right:
@@ -426,7 +427,7 @@ elif st.session_state.page == "up":
 
 elif st.session_state.page == "se":
     st.title("🔎 검색")
-    st.caption("업로드한 문서에서 관련 내용을 찾습니다.")
+    st.caption("문서에서 **관련 구절을 찾아** 목록으로 보여줘요. · 질문에 대한 답이 필요하면 → 우측 하단 🤖 AI 도우미")
 
     # 1) 검색 방식 (버튼) — 검색어보다 위
     b1, b2, _ = st.columns([1.5, 1.5, 3])
@@ -529,17 +530,18 @@ elif st.session_state.page == "do":
             if rcol.button(f"↩️ 삭제 복구 ({len(trash)})", use_container_width=True):
                 _restore_dialog()
 
-            # 미리보기 — 목록에서 👁️ 누른 문서를 바로 아래에 표시
+            # 미리보기 — 목록에서 👁️ 누른 문서를 박스(스크롤)로 표시
             sel = st.session_state.get("preview")
             if sel:
-                head, close = st.columns([6, 1])
-                head.subheader(f"👁️ {sel}")
-                if close.button("✖ 닫기", use_container_width=True):
+                head, close = st.columns([5, 1])
+                head.subheader(f"👁️ 미리보기 {sel}")
+                if close.button("✖ 미리보기 닫기", use_container_width=True):
                     st.session_state.preview = None
                     st.rerun()
                 pr = requests.get(f"{API}/document/{quote(sel, safe='/')}")
                 if pr.ok:
-                    render_hits(pr.json()["chunks"])
+                    with st.container(height=420, border=True):
+                        render_hits(pr.json()["chunks"])
 
 # ─────────────────────── 우측 하단 카카오톡식 AI 챗봇 ───────────────────────
 if st.button("✖" if st.session_state.chat_open else "🤖", key="chat_fab", help="AI 도우미"):
@@ -548,6 +550,7 @@ if st.button("✖" if st.session_state.chat_open else "🤖", key="chat_fab", he
 
 if st.session_state.chat_open:
     with st.container(key="chat_panel"):
+        st.caption("💬 문서를 근거로 **AI가 답을 만들어** 줘요. · 구절을 직접 찾아보려면 → 사이드바 🔎 검색")
         st.markdown(
             build_chat_html(st.session_state.chat_history, st.session_state.chat_pending),
             unsafe_allow_html=True,
