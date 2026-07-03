@@ -108,7 +108,8 @@ docker compose up --build api       # (선택) Docker 실행
 > 없으면 자동으로 영어(eng)로 폴백하고 경고 로그를 남깁니다.
 
 > 🔎 **검색(Elasticsearch) 사용:** `docker compose up -d elasticsearch` 로 ES를 띄운 뒤 색인/검색.
-> 첫 임베딩 시 한글 모델(~440MB)이 자동 다운로드됩니다.
+> 첫 임베딩 시 한글 모델(~440MB)이 자동 다운로드됩니다. ES 이미지는 한글 형태소 분석기(nori) 포함.
+> 데모(BM25 vs 하이브리드 비교): `python -m scripts.demo_search`
 
 ## 📁 구조
 ```

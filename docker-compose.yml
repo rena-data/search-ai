@@ -1,7 +1,9 @@
 # Sprint 5부터 Elasticsearch 추가. Streamlit 은 이후 Sprint(Phase 11/12)에서.
 services:
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    build:
+      context: .
+      dockerfile: docker/es.Dockerfile   # 기본 이미지 + 한글 형태소 분석기(nori)
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"        # 개발용: 보안 비활성

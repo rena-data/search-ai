@@ -1,8 +1,9 @@
 """인덱스 매핑 및 생성/삭제.
 
 한 문서(=청크)에 ``text``(BM25 키워드 검색)와 ``embedding``(dense_vector, 코사인 kNN)을
-함께 둬서 두 방식(키워드 + 의미)을 모두 지원한다. 한글 형태소 분석(nori)은 ES 플러그인이
-필요해 지금은 기본 분석기를 쓴다(필요해지면 nori로 업그레이드).
+함께 둬서 두 방식(키워드 + 의미)을 모두 지원한다. text 필드는 한글 형태소 분석기(nori)로
+분석한다 → "매출은"이 [매출, 은]으로 분해돼 "매출" 검색에 걸린다.
+(nori 플러그인은 docker/es.Dockerfile에서 설치)
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ def build_mapping(dim: int) -> dict:
         "properties": {
             "filename": {"type": "keyword"},
             "index": {"type": "integer"},
-            "text": {"type": "text"},
+            "text": {"type": "text", "analyzer": "nori"},
             "embedding": {
                 "type": "dense_vector",
                 "dims": dim,
