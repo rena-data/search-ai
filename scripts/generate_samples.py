@@ -109,6 +109,21 @@ def make_scanned_pdf(path: Path, text: str = "SCANNED OCR 2024") -> Path:
     return path
 
 
+def make_csv(path: Path) -> Path:
+    import csv
+
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow(["분기", "매출", "메모"])
+        writer.writerow(["4Q", 1200, "전년 대비 12% 증가"])
+    return path
+
+
+def make_md(path: Path, text: str = "# 매출 보고서\n\n2024년 4분기 매출은 전년 대비 12% 증가했다.") -> Path:
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
 if __name__ == "__main__":
     out = Path("data/samples")
     out.mkdir(parents=True, exist_ok=True)
@@ -116,6 +131,8 @@ if __name__ == "__main__":
     make_docx(out / "sample.docx")
     make_pptx(out / "sample.pptx")
     make_xlsx(out / "sample.xlsx")
+    make_csv(out / "sample.csv")
+    make_md(out / "sample.md")
     make_image(out / "sample.png")
     make_scanned_pdf(out / "scanned.pdf")
-    print(f"샘플 생성 완료 → {out}/  (pdf, docx, pptx, xlsx, png, scanned-pdf)")
+    print(f"샘플 생성 완료 → {out}/  (pdf, docx, pptx, xlsx, csv, md, png, scanned-pdf)")

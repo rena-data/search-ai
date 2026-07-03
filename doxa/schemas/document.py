@@ -33,6 +33,7 @@ class DocumentResponse(BaseModel):
 class DocumentSummary(BaseModel):
     filename: str
     chunks: int
+    indexed_at: str | None = None
 
 
 class DocumentListResponse(BaseModel):

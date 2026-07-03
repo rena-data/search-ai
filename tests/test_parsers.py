@@ -8,7 +8,14 @@ import pytest
 
 from doxa.core.exceptions import ParserError
 from doxa.parsers.registry import get_parser, parse_document
-from scripts.generate_samples import make_docx, make_pdf, make_pptx, make_xlsx
+from scripts.generate_samples import (
+    make_csv,
+    make_docx,
+    make_md,
+    make_pdf,
+    make_pptx,
+    make_xlsx,
+)
 
 
 def test_docx(tmp_path):
@@ -38,6 +45,26 @@ def test_pdf(tmp_path):
     assert doc.filetype == "pdf"
     assert "Quarterly" in doc.text
     assert doc.page_count == 1
+
+
+def test_csv(tmp_path):
+    doc = parse_document(make_csv(tmp_path / "s.csv"))
+    assert doc.filetype == "csv"
+    assert "매출" in doc.text
+    assert "1200" in doc.text
+
+
+def test_md(tmp_path):
+    doc = parse_document(make_md(tmp_path / "s.md"))
+    assert doc.filetype == "markdown"
+    assert "매출" in doc.text
+
+
+def test_hwp_bad_file_raises(tmp_path):
+    f = tmp_path / "x.hwp"
+    f.write_bytes(b"not a real hwp file")
+    with pytest.raises(ParserError):
+        parse_document(f)
 
 
 def test_registry_picks_by_extension(tmp_path):

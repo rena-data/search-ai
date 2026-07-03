@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from elasticsearch import Elasticsearch
 from elasticsearch.helpers import bulk
 
@@ -19,9 +21,10 @@ def index_chunks(
     embeddings: list[list[float]] | None = None,
 ) -> int:
     """청크들을 bulk 색인한다. embeddings가 주어지면 벡터도 함께 저장. 저장 건수 반환."""
+    now = datetime.now(timezone.utc).isoformat()
     actions = []
     for i, ch in enumerate(chunks):
-        source = {"filename": ch.filename, "index": ch.index, "text": ch.text}
+        source = {"filename": ch.filename, "index": ch.index, "text": ch.text, "indexed_at": now}
         if embeddings is not None:
             source["embedding"] = embeddings[i]
         actions.append({"_index": name, "_id": ch.id(), "_source": source})
@@ -106,10 +109,22 @@ def list_documents(client: Elasticsearch, name: str, size: int = 1000) -> list[d
     resp = client.search(
         index=name,
         size=0,
-        aggs={"docs": {"terms": {"field": "filename", "size": size, "order": {"_key": "asc"}}}},
+        aggs={
+            "docs": {
+                "terms": {"field": "filename", "size": size, "order": {"_key": "asc"}},
+                "aggs": {"last": {"max": {"field": "indexed_at"}}},
+            }
+        },
     )
     buckets = resp["aggregations"]["docs"]["buckets"]
-    return [{"filename": b["key"], "chunks": b["doc_count"]} for b in buckets]
+    return [
+        {
+            "filename": b["key"],
+            "chunks": b["doc_count"],
+            "indexed_at": b["last"].get("value_as_string"),
+        }
+        for b in buckets
+    ]
 
 
 def files_matching(client: Elasticsearch, name: str, query: str, size: int = 50) -> list[dict]:

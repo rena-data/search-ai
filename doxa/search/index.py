@@ -17,6 +17,7 @@ def build_mapping(dim: int) -> dict:
         "properties": {
             "filename": {"type": "keyword"},
             "index": {"type": "integer"},
+            "indexed_at": {"type": "date"},
             "text": {"type": "text", "analyzer": "nori"},
             "embedding": {
                 "type": "dense_vector",

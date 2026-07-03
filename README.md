@@ -16,7 +16,7 @@ Python 자동화·Streamlit 경험은 있지만 **OCR · Elasticsearch · Docume
 
 | 배우려는 것 | 이 프로젝트에서 다루는 방식 |
 |---|---|
-| **Document Parser** | 포맷별(PDF/DOCX/PPTX/XLSX) 파서를 인터페이스로 추상화 |
+| **Document Parser** | 포맷별(PDF/DOCX/PPTX/XLSX/CSV/MD/HWP) 파서를 인터페이스로 추상화 |
 | **OCR** | 이미지/스캔 PDF에서 텍스트·표 추출, 후처리 |
 | **Elasticsearch** | 인덱스 매핑, BM25 + 벡터 하이브리드 검색 |
 | **RAG** | 검색 → Top-K → 프롬프트 → LLM → 근거 있는 답변 |
@@ -150,7 +150,7 @@ doxa/            # 애플리케이션 패키지
   core/          # 설정 · 로깅 · 예외 (cross-cutting)
   schemas/       # Pydantic 경계 계약
   models/        # 핵심 모델/엔티티 (ParsedDocument)
-  parsers/       # 포맷별 파서 5종(PDF/DOCX/PPTX/XLSX/이미지) + 레지스트리
+  parsers/       # 포맷별 파서 8종(PDF/DOCX/PPTX/XLSX/CSV/MD/HWP/이미지) + 레지스트리
   ocr/           # OCR 엔진(Tesseract) + 후처리
   preprocess.py  # 텍스트 정리(특수문자·공백·머리글/바닥글·중복·문단)
   chunking.py    # 청킹(문단 기준·슬라이딩 윈도우)

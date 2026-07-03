@@ -14,9 +14,11 @@ import hmac
 import html
 import os
 import re
+from collections import Counter
 from datetime import datetime
 from urllib.parse import quote
 
+import pandas as pd
 import requests
 import streamlit as st
 
@@ -105,17 +107,17 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.session_state.setdefault("page", "up" if UPLOAD_ENABLED else "se")
+st.session_state.setdefault("page", "dash")
 if not UPLOAD_ENABLED and st.session_state.page == "up":
-    st.session_state.page = "se"
+    st.session_state.page = "dash"
 st.session_state.setdefault("search_mode", "hybrid")
 st.session_state.setdefault("chat_open", False)
 st.session_state.setdefault("chat_history", [])   # [{"role","text","sources"?}]
 st.session_state.setdefault("chat_pending", None)
 
-PAGES = {"se": "🔎 검색", "do": "📄 문서"}
+PAGES = {"dash": "📊 대시보드", "se": "🔎 검색", "do": "📄 문서"}
 if UPLOAD_ENABLED:
-    PAGES = {"up": "📤 업로드", **PAGES}
+    PAGES = {"dash": "📊 대시보드", "up": "📤 업로드", "se": "🔎 검색", "do": "📄 문서"}
 
 
 def _highlight(text: str, query: str) -> str:
@@ -138,6 +140,55 @@ def render_hits(hits: list[dict], query: str | None = None) -> None:
         else:
             st.write(h["text"])
         st.divider()
+
+
+def _ext(filename: str) -> str:
+    return filename.rsplit(".", 1)[-1].lower() if "." in filename else "기타"
+
+
+def _render_dashboard() -> None:
+    st.title("📊 대시보드")
+    try:
+        r = requests.get(f"{API}/documents", timeout=10)
+    except Exception:  # noqa: BLE001
+        st.error("백엔드 API에 연결할 수 없습니다. uvicorn 서버가 켜져 있는지 확인하세요.")
+        return
+    if not r.ok:
+        st.error(f"문서 목록을 불러오지 못했습니다: {r.status_code}")
+        return
+    docs = r.json()["documents"]
+
+    c1, c2 = st.columns(2)
+    c1.metric("📄 문서 수", len(docs))
+    c2.metric("🧩 총 청크 수", sum(d["chunks"] for d in docs))
+
+    if not docs:
+        st.info("아직 색인된 문서가 없습니다. 폴더 색인 또는 업로드로 문서를 추가하세요.")
+        return
+
+    left, right = st.columns([1, 1])
+    with left:
+        st.subheader("문서 형식 분포")
+        counts = Counter(_ext(d["filename"]) for d in docs)
+        st.bar_chart(pd.DataFrame({"개수": dict(counts)}))
+    with right:
+        st.subheader("최근 저장된 파일 Top 5")
+        recent = sorted(docs, key=lambda d: d.get("indexed_at") or "", reverse=True)[:5]
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "파일": d["filename"],
+                        "형식": _ext(d["filename"]),
+                        "청크": d["chunks"],
+                        "저장시각": (d.get("indexed_at") or "-")[:19].replace("T", " "),
+                    }
+                    for d in recent
+                ]
+            ),
+            hide_index=True,
+            use_container_width=True,
+        )
 
 
 def _fmt_time(ts: datetime) -> str:
@@ -223,7 +274,9 @@ if st.session_state.get("authed") and st.sidebar.button("로그아웃", use_cont
     st.rerun()
 
 # ─────────────────────────── 메인 화면 ───────────────────────────
-if st.session_state.page == "up":
+if st.session_state.page == "dash":
+    _render_dashboard()
+elif st.session_state.page == "up":
     st.title("📤 문서 업로드")
     st.caption("파일을 올리면 자동으로 검색·AI 답변이 가능한 상태가 됩니다.")
     with st.expander("어떻게 처리되나요?"):
@@ -232,8 +285,9 @@ if st.session_state.page == "up":
             "**의미 벡터화** → **검색 색인**. 스캔 이미지의 글자도 읽어냅니다."
         )
     f = st.file_uploader(
-        "파일 선택 (PDF · DOCX · PPTX · XLSX · 이미지)",
-        type=["pdf", "docx", "pptx", "xlsx", "png", "jpg", "jpeg"],
+        "파일 선택 (PDF · DOCX · PPTX · XLSX · CSV · MD · HWP · 이미지)",
+        type=["pdf", "docx", "pptx", "xlsx", "csv", "md", "markdown", "hwp",
+              "png", "jpg", "jpeg"],
     )
     if f and st.button("업로드", type="primary"):
         with st.spinner("색인 중... (파싱·OCR·임베딩)"):

@@ -15,6 +15,8 @@ pymupdf>=1.24.0        # PDF (import fitz) — 스캔 PDF 페이지 렌더링에
 python-docx>=1.1.0     # DOCX
 python-pptx>=1.0.0     # PPTX
 openpyxl>=3.1.0        # XLSX
+olefile>=0.47         # HWP(한글) 본문 추출
+# CSV/Markdown 은 stdlib로 처리(추가 의존성 없음)
 
 # --- OCR (Sprint 3) — 시스템에 tesseract 바이너리 + 언어팩(kor) 필요 ---
 pytesseract>=0.3.10    # tesseract 파이썬 래퍼
