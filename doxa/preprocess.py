@@ -60,11 +60,6 @@ def remove_headers_footers(pages: list[str], threshold: float = 0.6) -> list[str
     ]
 
 
-def split_paragraphs(text: str) -> list[str]:
-    """빈 줄 기준으로 문단을 나눈다."""
-    return [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
-
-
 def clean_text(text: str) -> str:
     """단일 텍스트 정리 파이프라인: 특수문자 → 공백 → 연속중복."""
     return dedup_consecutive_lines(normalize_whitespace(remove_special_chars(text)))

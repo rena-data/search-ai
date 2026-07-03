@@ -80,14 +80,12 @@ class HwpParser(Parser):
         finally:
             ole.close()
 
-        text = "\n".join(p for p in pages if p.strip())
         return ParsedDocument(
             filename=path.name,
             filetype="hwp",
             created_at=fs_created_at(path),
             page_count=len(pages) or 1,
             pages=pages or [""],
-            text=text,
         )
 
     @staticmethod

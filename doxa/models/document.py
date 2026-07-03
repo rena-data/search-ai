@@ -19,4 +19,8 @@ class ParsedDocument(BaseModel):
     created_at: datetime | None = None    # 생성일(문서 메타 → 없으면 파일시스템 폴백)
     page_count: int                       # 페이지/슬라이드/시트 수
     pages: list[str] = Field(default_factory=list)  # 페이지별 본문(청킹에서 활용)
-    text: str                             # 전체 본문(pages를 합친 것)
+
+    @property
+    def text(self) -> str:
+        """전체 본문(pages 합침). 저장하지 않고 필요할 때 계산 → pages와 중복/불일치 없음."""
+        return "\n".join(self.pages)

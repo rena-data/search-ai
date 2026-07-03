@@ -9,7 +9,6 @@ from doxa.preprocess import (
     preprocess_pages,
     remove_headers_footers,
     remove_special_chars,
-    split_paragraphs,
 )
 
 
@@ -23,10 +22,6 @@ def test_normalize_whitespace():
 
 def test_dedup_consecutive_lines():
     assert dedup_consecutive_lines("x\nx\ny\nx") == "x\ny\nx"
-
-
-def test_split_paragraphs():
-    assert split_paragraphs("A\n\nB\n\n\nC") == ["A", "B", "C"]
 
 
 def test_remove_headers_footers():

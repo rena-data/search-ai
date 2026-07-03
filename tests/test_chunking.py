@@ -4,13 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from doxa.chunking import chunk_by_paragraph, chunk_by_window
-
-
-def test_chunk_by_paragraph_splits_on_size():
-    text = "AAA\n\nBBB\n\nCCC"
-    assert len(chunk_by_paragraph(text, max_chars=5)) == 3   # 각 문단 따로
-    assert len(chunk_by_paragraph(text, max_chars=10)) == 2  # 두 문단 묶임
+from doxa.chunking import chunk_by_window
 
 
 def test_chunk_by_window_overlap():

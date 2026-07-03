@@ -55,7 +55,6 @@ class PdfParser(Parser):
             created_at=created or fs_created_at(path),
             page_count=page_count,
             pages=pages,
-            text="\n".join(pages),
         )
 
 

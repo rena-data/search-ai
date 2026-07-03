@@ -2,7 +2,8 @@
 
 모든 애플리케이션 예외는 :class:`DoxaError`를 상속한다 → 경계(api)에서 하나의
 핸들러로 일관된 :class:`~doxa.schemas.common.ErrorResponse`(JSON)로 변환한다.
-하위 예외(ParserError/OCRError 등)는 각 Sprint에서 해당 기능이 생길 때 사용한다(현재는 시드).
+하위 예외(ParserError/OCRError/LLMError/NotFoundError)는 파서·OCR·LLM·라우트에서 실제로
+raise되며, 핸들러가 각자의 status_code(HTTP 422/500/502/404)로 매핑한다.
 """
 
 from __future__ import annotations

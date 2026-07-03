@@ -43,5 +43,4 @@ class XlsxParser(Parser):
             created_at=created or fs_created_at(path),
             page_count=len(pages),
             pages=pages,
-            text="\n".join(pages),
         )

@@ -31,5 +31,4 @@ class ImageParser(Parser):
             created_at=fs_created_at(path),
             page_count=1,
             pages=[text],
-            text=text,
         )
