@@ -21,13 +21,24 @@ class OllamaLLM:
         self.host = (host or settings.ollama_host).rstrip("/")
         self.model = model or settings.llm_model
 
-    def generate(self, prompt: str, timeout: float = 120.0) -> str:
-        """프롬프트를 보내고 생성된 답변 문자열을 받는다."""
+    def chat(self, system: str, user: str, timeout: float = 120.0) -> str:
+        """system(지시·근거)과 user(질문)를 분리해 답변을 받는다.
+
+        단일 프롬프트(/api/generate) 대신 채팅 형식을 쓰면 작은 모델이 지시문·근거를
+        그대로 되풀이(유출)하는 문제가 줄고, 질문에 더 직접적으로 답한다.
+        """
         payload = json.dumps(
-            {"model": self.model, "prompt": prompt, "stream": False}
+            {
+                "model": self.model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                "stream": False,
+            }
         ).encode("utf-8")
         req = urllib.request.Request(
-            f"{self.host}/api/generate",
+            f"{self.host}/api/chat",
             data=payload,
             headers={"Content-Type": "application/json"},
         )
@@ -36,7 +47,7 @@ class OllamaLLM:
                 data = json.loads(resp.read())
         except Exception as exc:  # 서버 미실행·모델 없음·타임아웃 등
             raise LLMError(f"Ollama 호출 실패: {exc}") from exc
-        return data.get("response", "").strip()
+        return data.get("message", {}).get("content", "").strip()
 
 
 @lru_cache

@@ -68,6 +68,29 @@ def files_for_query(query: str) -> list[dict]:
     return _files_matching_es(get_client(), _index(), query)
 
 
+# ponytail: 메타 표현 휴리스틱. 새 질문 유형에서 잡음이 남으면 단어를 추가/보강.
+_META_WORDS = {
+    "파일", "키워드", "단어", "문서", "목록", "리스트", "내용", "저장", "개수",
+    "지금", "현재", "오늘", "전체", "모든", "무슨", "어떤", "무엇", "얼마",
+    "말", "것", "곳", "개", "총", "몇", "알리", "보이", "관련", "대해",
+}
+
+
+def extract_keywords(query: str) -> str:
+    """질문에서 메타 표현(파일/키워드/몇 개 등)을 걷어내고 실제 검색어만 남긴다(nori 형태소).
+
+    '솔루션이라는 키워드가 들어있는 파일' → '솔루션'. 남는 게 없으면 빈 문자열.
+    """
+    client = get_client()
+    try:
+        resp = client.indices.analyze(analyzer="nori", text=query)
+        terms = [t["token"] for t in resp["tokens"]]
+    except Exception:
+        return query
+    kept = [t for t in dict.fromkeys(terms) if t not in _META_WORDS and len(t) >= 2]
+    return " ".join(kept)
+
+
 def fetch_document(filename: str) -> list[dict]:
     """색인된 문서의 청크 목록."""
     return get_document(get_client(), _index(), filename)
