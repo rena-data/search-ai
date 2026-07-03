@@ -23,27 +23,38 @@ from doxa.services import documents as svc
 router = APIRouter(tags=["documents"])
 
 
-@router.post("/restore", response_model=UploadResponse)
+@router.post("/restore", response_model=UploadResponse, summary="삭제한 문서 복구")
 def restore(req: RestoreRequest) -> UploadResponse:
-    """삭제한 문서를 보관해 둔 텍스트로 복구(재색인)한다."""
+    """실수로 삭제한 문서를 **보관해 둔 텍스트로 다시 색인**합니다.
+
+    `filename`과 청크 `texts` 배열을 보내면 재임베딩 후 검색 가능 상태로 되돌립니다.
+    (화면의 '삭제 복구' 버튼이 이 API를 사용합니다.)
+    """
     return UploadResponse(**svc.restore_document(req.filename, req.texts))
 
 
-@router.get("/documents", response_model=DocumentListResponse)
+@router.get("/documents", response_model=DocumentListResponse, summary="색인된 문서 목록")
 def list_documents() -> DocumentListResponse:
-    """업로드된 문서 목록(파일명 + 청크 수)."""
+    """지금까지 색인된 **문서 목록**을 돌려줍니다(파일명 · 청크 수 · 색인 시각).
+
+    특정 문서의 내용은 `GET /document/{filename}` 으로 조회하세요.
+    """
     docs = svc.list_documents()
     return DocumentListResponse(
         total=len(docs), documents=[DocumentSummary(**d) for d in docs]
     )
 
 
-@router.post("/upload", response_model=UploadResponse)
-def upload(file: UploadFile = File(...)) -> UploadResponse:
-    """파일을 받아 파싱→…→색인한다. 지원하지 않는 형식은 422(ParserError).
+@router.post("/upload", response_model=UploadResponse, summary="문서 올려서 색인")
+def upload(file: UploadFile = File(..., description="색인할 문서 파일 하나")) -> UploadResponse:
+    """파일 하나를 올리면 **글자 추출(스캔은 OCR) → 분할 → 벡터화 → 색인**까지 자동 처리합니다.
 
-    무거운 블로킹 작업(파싱·임베딩)이라 sync def로 둔다 → FastAPI가 스레드풀에서
-    실행해 이벤트 루프를 막지 않는다.
+    - 지원 형식: PDF · Word(docx) · PPT(pptx) · Excel(xlsx) · CSV · Markdown · HWP · 이미지
+    - 지원하지 않는 형식은 422로 거절합니다.
+    - 색인이 끝나면 `/search`·`/ask` 에서 바로 검색됩니다.
+    - 폴더를 통째로 넣으려면 터미널에서 `python -m scripts.ingest_folder <폴더>` 를 쓰세요.
+
+    (파싱·임베딩은 무거운 작업이라 FastAPI 스레드풀에서 실행됩니다.)
     """
     filename = file.filename or "unknown"
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=Path(filename).suffix)
@@ -58,9 +69,14 @@ def upload(file: UploadFile = File(...)) -> UploadResponse:
 
 
 # {filename:path}: 폴더 재귀 색인의 상대경로(하위폴더/파일.pdf)처럼 slash 포함 식별자 허용
-@router.get("/document/{filename:path}", response_model=DocumentResponse)
+@router.get(
+    "/document/{filename:path}", response_model=DocumentResponse, summary="문서 내용(청크) 보기"
+)
 def get_document(filename: str) -> DocumentResponse:
-    """색인된 문서의 청크 목록. 없으면 404(ErrorResponse 봉투)."""
+    """특정 문서의 **전체 내용을 청크 단위**로 돌려줍니다. 없으면 404.
+
+    `filename`은 목록(`GET /documents`)의 파일명을 그대로 넣으세요(하위폴더 경로 포함 가능).
+    """
     chunks = svc.fetch_document(filename)
     if not chunks:
         raise NotFoundError(f"문서를 찾을 수 없습니다: {filename}")
@@ -71,7 +87,10 @@ def get_document(filename: str) -> DocumentResponse:
     )
 
 
-@router.delete("/document/{filename:path}", response_model=DeleteResponse)
+@router.delete("/document/{filename:path}", response_model=DeleteResponse, summary="문서 삭제")
 def delete_document(filename: str) -> DeleteResponse:
-    """문서의 모든 청크를 삭제한다."""
+    """문서의 **모든 청크를 색인에서 삭제**하고 삭제된 청크 수를 반환합니다.
+
+    실수로 지웠다면 `POST /restore` 로 되돌릴 수 있습니다(화면에선 자동 보관됩니다).
+    """
     return DeleteResponse(filename=filename, deleted=svc.remove_document(filename))

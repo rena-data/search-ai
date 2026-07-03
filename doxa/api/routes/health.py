@@ -14,9 +14,9 @@ from doxa.search import get_client
 router = APIRouter(tags=["health"])
 
 
-@router.get("/health", response_model=HealthResponse)
+@router.get("/health", response_model=HealthResponse, summary="API 생존 확인")
 def health() -> HealthResponse:
-    """서비스 생존 여부를 반환한다(로드밸런서/컨테이너 헬스체크용)."""
+    """API 서버가 살아있는지 확인합니다(앱 이름·버전·환경 반환). 로드밸런서/컨테이너 헬스체크용."""
     settings = get_settings()
     return HealthResponse(
         status="ok",
@@ -36,9 +36,9 @@ def root() -> dict[str, str]:
     }
 
 
-@router.get("/status")
+@router.get("/status", summary="구성요소 연결 상태")
 def status() -> dict[str, bool]:
-    """API·Elasticsearch·Ollama 연결 상태(대시보드용 readiness)."""
+    """**API·Elasticsearch·Ollama** 각각이 연결되는지 true/false로 반환합니다(대시보드 상태 표시용)."""
     es = False
     try:
         es = bool(get_client().ping())

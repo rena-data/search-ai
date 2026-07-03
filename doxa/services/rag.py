@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 from doxa.llm import get_llm
 from doxa.services.documents import (
     extract_keywords,
@@ -15,6 +17,49 @@ from doxa.services.documents import (
     list_documents,
     search,
 )
+
+# 확장자 → 질문에서 그 형식을 가리키는 표현들
+_EXT_WORDS = {
+    "md": (".md", "마크다운", "markdown"),
+    "pdf": ("pdf",),
+    "csv": ("csv",),
+    "xlsx": ("xlsx", "엑셀", "excel"),
+    "docx": ("docx", "워드", "word"),
+    "pptx": ("pptx", "파워포인트"),
+    "hwp": ("hwp", "한글 파일", "아래아한글"),
+    "png": ("png", "jpg", "이미지", "사진", "그림"),
+}
+_COUNT_WORDS = ("몇", "개수", "갯수", "얼마나", "목록", "리스트", "어떤 파일", "무슨 파일")
+
+
+def _ext(name: str) -> str:
+    return name.rsplit(".", 1)[-1].lower() if "." in name else ""
+
+
+def _meta_answer(question: str, files: list[dict]) -> dict | None:
+    """'X 파일 몇 개?'처럼 파일 개수/목록을 묻는 메타 질문이면 문서 목록에서 바로 답한다.
+
+    ponytail: 개수어(몇/개수…)가 있을 때만 동작. 확장자 표현은 부분일치라 드물게 오검(예 'AMD')
+              가능하나 개수어 게이트로 충분히 좁혀진다.
+    """
+    q = question.lower()
+    if not any(w in q for w in _COUNT_WORDS):
+        return None
+    for ext, words in _EXT_WORDS.items():
+        if any(w in q for w in words):
+            named = [f for f in files if _ext(f["filename"]) == ext]
+            head = (
+                f"저장된 {ext} 파일은 총 {len(named)}개입니다."
+                if named
+                else f"저장된 {ext} 파일은 없습니다."
+            )
+            shown = [{"filename": f["filename"], "matches": f["chunk_count"]} for f in named[:20]]
+            return {"answer": head, "files": shown}
+    if any(w in q for w in ("파일", "문서")):  # 확장자 없이 전체 개수
+        dist = Counter(_ext(f["filename"]) for f in files)
+        listed = ", ".join(f"{e or '기타'} {c}개" for e, c in dist.most_common())
+        return {"answer": f"저장된 문서는 총 {len(files)}개입니다. (형식별: {listed})", "files": []}
+    return None
 
 
 def build_system(files: list[dict], matches: list[dict], chunks: list[dict]) -> str:
@@ -37,6 +82,9 @@ def build_system(files: list[dict], matches: list[dict], chunks: list[dict]) -> 
 def answer(question: str, size: int = 5) -> dict:
     """질문에 대해 답변(개수·내용)과 정확한 매칭 파일 목록·출처를 반환한다."""
     files = list_documents()
+    meta = _meta_answer(question, files)  # 파일 개수/목록 질문은 LLM 없이 정확히 답
+    if meta is not None:
+        return {"question": question, "answer": meta["answer"], "files": meta["files"], "sources": []}
     keyword = extract_keywords(question)
     matches = files_for_query(keyword) if keyword.strip() else []
     hits = search(question, mode="hybrid", size=size)

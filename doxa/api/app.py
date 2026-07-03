@@ -21,7 +21,27 @@ def create_app() -> FastAPI:
     settings = get_settings()
     setup_logging(settings.log_level)
 
-    app = FastAPI(title=settings.app_name, version=__version__)
+    app = FastAPI(
+        title=settings.app_name,
+        version=__version__,
+        description=(
+            "사내 문서를 색인하고 **검색**·**AI 답변(RAG)**을 제공하는 API입니다. "
+            "아래 각 항목의 **Try it out** 버튼으로 바로 실행해볼 수 있습니다.\n\n"
+            "### 처음이라면 이 순서로\n"
+            "1. **POST /upload** — 파일 하나를 올리면 자동으로 검색 가능한 상태가 됩니다. "
+            "(여러 폴더 일괄 색인은 터미널에서 `python -m scripts.ingest_folder <폴더>`)\n"
+            "2. **GET /search** — 올린 문서에서 키워드/의미로 관련 구절을 찾습니다.\n"
+            "3. **GET /ask** — 질문하면 문서를 근거로 AI가 답을 만들어 줍니다.\n"
+            "4. **GET /documents**, **GET /document/{filename}** — 목록·내용 확인, "
+            "**DELETE**·**POST /restore** 로 삭제·복구.\n\n"
+            "> 로컬 전용 데모 API라 자체 로그인은 없습니다(외부에 노출하지 마세요)."
+        ),
+        openapi_tags=[
+            {"name": "search", "description": "관련 구절 검색 · 문서 근거 기반 AI 질의응답(RAG)"},
+            {"name": "documents", "description": "문서 업로드 · 목록 · 조회 · 삭제 · 복구"},
+            {"name": "health", "description": "서비스 상태 점검(API·Elasticsearch·Ollama)"},
+        ],
+    )
 
     app.add_middleware(
         CORSMiddleware,

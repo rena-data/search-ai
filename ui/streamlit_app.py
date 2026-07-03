@@ -166,19 +166,24 @@ def render_hits(hits: list[dict], query: str | None = None) -> None:
         st.divider()
 
 
-def _snippet(text: str, query: str, width: int = 170) -> str:
-    """검색어 주변만 잘라낸 짧은 발췌. 문자열 매칭이 없으면(의미검색 등) 앞부분."""
-    low = text.lower()
-    pos = -1
-    for t in (t for t in re.split(r"\s+", (query or "").strip()) if t):
-        p = low.find(t.lower())
-        if p != -1:
-            pos = p
-            break
-    if pos == -1:
+def _snippet(text: str, query: str, width: int = 200) -> str:
+    """키워드가 처음 나오는 '줄'부터 몇 줄만 보여준다(앞의 잡음 줄은 제외).
+
+    청크 전체가 아니라 검색어가 걸린 구절만 → 스캔이 쉽음. 매칭 없으면(의미검색) 앞부분.
+    """
+    terms = [t.lower() for t in re.split(r"\s+", (query or "").strip()) if t]
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    hit = next((i for i, ln in enumerate(lines) if any(t in ln.lower() for t in terms)), -1)
+    if hit == -1:
         return text[:width] + ("…" if len(text) > width else "")
-    start, end = max(0, pos - width // 2), min(len(text), pos + width // 2)
-    return ("…" if start else "") + text[start:end] + ("…" if end < len(text) else "")
+    out, total = [], 0
+    for ln in lines[hit:]:
+        out.append(ln)
+        total += len(ln)
+        if total >= width:
+            break
+    tail = "…" if (hit + len(out) < len(lines) or total >= width) else ""
+    return "\n".join(out) + tail
 
 
 def render_search_results(hits: list[dict], query: str) -> None:
@@ -266,16 +271,17 @@ def _render_dashboard() -> None:
         # 도넛(크게·안쪽 구멍 얇게) + 우측 범례 복원 + 각 조각에 개수 표기
         base = alt.Chart(fmt_df).encode(
             theta=alt.Theta("개수:Q", stack=True),
-            color=alt.Color("형식:N", legend=alt.Legend(title="형식")),
+            color=alt.Color("형식:N", legend=alt.Legend(title="형식", orient="left")),
             tooltip=["형식", "개수"],
         )
-        st.altair_chart(
-            (
-                base.mark_arc(innerRadius=35, outerRadius=100)
-                + base.mark_text(radius=118, fontSize=12).encode(text="개수:Q")
-            ).properties(height=300),
-            use_container_width=True,
-        )
+        with st.container(border=True):
+            st.altair_chart(
+                (
+                    base.mark_arc(innerRadius=38, outerRadius=115)
+                    + base.mark_text(radius=133, fontSize=12).encode(text="개수:Q")
+                ).properties(height=340),
+                use_container_width=True,
+            )
     with right:
         st.subheader("문서 누적 추이")
         days = Counter((d["indexed_at"] or "")[:10] for d in docs if d.get("indexed_at"))
@@ -326,7 +332,6 @@ def _fmt_date(ts: datetime) -> str:
 def build_chat_html(history: list[dict], pending: str | None) -> str:
     parts = [
         '<div class="kk-hd"><span class="kk-dot"></span>🤖 DoXA 도우미</div>',
-        '<div class="kk-notice">🔒 대화 내용은 저장되지 않아요 · 새로고침하면 사라집니다</div>',
         '<div class="kk-msgs">',
         '<div class="kk-row bot"><div class="kk-av">🤖</div>'
         '<div class="kk-bub bot">무엇을 도와드릴까요?<br>'
@@ -550,7 +555,6 @@ if st.button("✖" if st.session_state.chat_open else "🤖", key="chat_fab", he
 
 if st.session_state.chat_open:
     with st.container(key="chat_panel"):
-        st.caption("💬 문서를 근거로 **AI가 답을 만들어** 줘요. · 구절을 직접 찾아보려면 → 사이드바 🔎 검색")
         st.markdown(
             build_chat_html(st.session_state.chat_history, st.session_state.chat_pending),
             unsafe_allow_html=True,
@@ -561,6 +565,7 @@ if st.session_state.chat_open:
                 "메시지", label_visibility="collapsed", placeholder="무엇이든 물어보세요…"
             )
             sent = c2.form_submit_button("전송", use_container_width=True)
+        st.caption("🔒 대화는 저장되지 않아요")
 
         # 1) 전송 즉시: 내 메시지를 화면에 올리고 rerun (답은 다음 실행에서)
         if sent and msg.strip():
