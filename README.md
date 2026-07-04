@@ -19,8 +19,8 @@ Python 자동화·Streamlit 경험은 있지만 **OCR · Elasticsearch · Docume
 
 | 배우려는 것 | 이 프로젝트에서 다루는 방식 |
 |---|---|
-| **Document Parser** | 포맷별(PDF/DOCX/PPTX/XLSX/CSV/MD/HWP) 파서를 인터페이스로 추상화 |
-| **OCR** | 이미지/스캔 PDF에서 텍스트·표 추출, 후처리 |
+| **Document Parser** | 10개 포맷(PDF/DOCX/PPTX/XLSX/CSV/MD/TXT/HWP/IPYNB/이미지) 파서를 인터페이스로 추상화 |
+| **OCR** | 이미지/스캔 PDF에서 텍스트 추출(흑백·대비·업스케일 전처리로 인식률 향상) + 후처리 |
 | **Elasticsearch** | 인덱스 매핑, BM25 + 벡터 하이브리드 검색 |
 | **RAG** | 검색 → Top-K → 프롬프트 → LLM → 근거 있는 답변 |
 | **실무 엔지니어링** | Clean Architecture, 타입/Pydantic, 로깅, 테스트, Docker, CI |
@@ -118,8 +118,8 @@ docker compose up --build api       # (선택) Docker 실행
 > 데모(BM25 vs 하이브리드 비교): `python -m scripts.demo_search`
 
 > 🤖 **AI 답변(RAG, `/ask`) 사용:** 로컬 LLM Ollama 필요 —
-> `brew install ollama` → `ollama serve` → `ollama pull qwen2.5:3b`.
-> 없으면 `/ask`가 502를 반환합니다(검색·업로드는 정상).
+> `brew install ollama` → `ollama serve` → `ollama pull qwen2.5:7b`(권장, 답변 품질↑) 또는 `qwen2.5:3b`(가벼움).
+> 모델은 `DOXA_LLM_MODEL` 로 지정. 없으면 `/ask`가 502를 반환합니다(검색·업로드는 정상).
 
 ### 🔌 API 예시
 ```bash
@@ -161,7 +161,7 @@ doxa/            # 애플리케이션 패키지
   models/        # 핵심 모델/엔티티 (ParsedDocument)
   parsers/       # 포맷별 파서 10종(PDF/DOCX/PPTX/XLSX/CSV/MD/HWP/IPYNB/TXT/이미지) + 레지스트리
   ocr/           # OCR 엔진(Tesseract) + 후처리
-  preprocess.py  # 텍스트 정리(특수문자·공백·머리글/바닥글·중복·문단)
+  preprocess.py  # 텍스트 정리(특수문자·공백·머리글/바닥글·중복 제거)
   chunking.py    # 청킹(슬라이딩 윈도우, 문자 기준·overlap)
   embedding.py   # 임베딩(ko-sroberta, 로컬)
   llm.py         # 로컬 LLM(Ollama) 호출
