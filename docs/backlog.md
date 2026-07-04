@@ -79,6 +79,8 @@
 - **DOXA-44** feat(rag): 파일 개수/목록 메타질의(확장자·파일명 키워드, 부정어 '말고'·'X에~' 내용질의 구분, 대화 필러 제거)
 - **DOXA-45** feat(ocr): 이미지 전처리(흑백·대비·업스케일)+PDF 300dpi+psm/공백보존, 낱글자 붙이기 → 스캔·이미지 인식률 개선
 - **DOXA-46** feat(ui): 대시보드 도넛(형식 그룹핑)·누적추이(이산 x축), 검색 발췌(라인기반)+문서 미리보기 연결, 문서 삭제/복구(팝업)
+- **DOXA-47** feat(search): 내용(md5) 기반 중복 문서 방지(content_hash·find_duplicate), 기존 중복 정리 — 이름 같아도 내용 다르면 유지
+- **DOXA-48** chore: 기본 LLM qwen2.5:7b 전환(3b는 DOXA_LLM_MODEL로), 문서 목록 한글(NFC) 오름차순 정렬
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약
