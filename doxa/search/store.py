@@ -19,12 +19,15 @@ def index_chunks(
     name: str,
     chunks: list[Chunk],
     embeddings: list[list[float]] | None = None,
+    content_hash: str | None = None,
 ) -> int:
     """청크들을 bulk 색인한다. embeddings가 주어지면 벡터도 함께 저장. 저장 건수 반환."""
     now = datetime.now(timezone.utc).isoformat()
     actions = []
     for i, ch in enumerate(chunks):
         source = {"filename": ch.filename, "index": ch.index, "text": ch.text, "indexed_at": now}
+        if content_hash is not None:
+            source["content_hash"] = content_hash
         if embeddings is not None:
             source["embedding"] = embeddings[i]
         actions.append({"_index": name, "_id": ch.id(), "_source": source})
@@ -32,6 +35,26 @@ def index_chunks(
     ok, _ = bulk(client, actions)
     client.indices.refresh(index=name)
     return ok
+
+
+def find_duplicate(
+    client: Elasticsearch, name: str, content_hash: str, exclude_filename: str
+) -> str | None:
+    """같은 내용(content_hash)이 '다른 파일명'으로 이미 색인돼 있으면 그 파일명을 반환."""
+    if not client.indices.exists(index=name):
+        return None
+    resp = client.search(
+        index=name,
+        size=1,
+        query={
+            "bool": {
+                "must": [{"term": {"content_hash": content_hash}}],
+                "must_not": [{"term": {"filename": exclude_filename}}],
+            }
+        },
+    )
+    hits = resp["hits"]["hits"]
+    return hits[0]["_source"]["filename"] if hits else None
 
 
 def _hit(h: dict) -> dict:

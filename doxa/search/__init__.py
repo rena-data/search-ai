@@ -5,6 +5,7 @@ from doxa.search.index import build_mapping, create_index, delete_index
 from doxa.search.store import (
     delete_document,
     files_matching,
+    find_duplicate,
     get_document,
     index_chunks,
     list_documents,
@@ -19,6 +20,7 @@ __all__ = [
     "create_index",
     "delete_index",
     "index_chunks",
+    "find_duplicate",
     "search_bm25",
     "search_hybrid",
     "rrf_merge",

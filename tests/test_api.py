@@ -66,6 +66,19 @@ def test_full_document_flow(client, tmp_path):
     assert client.get(f"/document/{FILENAME}").status_code == 404
 
 
+def test_duplicate_content_is_skipped(client, tmp_path):
+    from scripts.generate_samples import make_docx
+
+    path = make_docx(tmp_path / "orig.docx")  # 같은 파일을 두 이름으로 업로드
+    with open(path, "rb") as f:
+        first = client.post("/upload", files={"file": ("orig.docx", f, "application/octet-stream")})
+    assert first.json()["chunk_count"] >= 1
+    with open(path, "rb") as f:
+        dup = client.post("/upload", files={"file": ("copy.docx", f, "application/octet-stream")})
+    assert dup.json()["chunk_count"] == 0  # 내용 동일 → 중복이라 색인 안 함
+    client.delete("/document/orig.docx")
+
+
 def test_upload_unsupported_type_returns_422(client, tmp_path):
     path = tmp_path / "note.xyz"  # .txt는 이제 지원 → 진짜 미지원 확장자로
     path.write_text("hi")

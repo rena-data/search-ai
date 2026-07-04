@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from doxa.chunking import chunk_by_window
@@ -17,6 +18,7 @@ from doxa.preprocess import preprocess_pages
 from doxa.search import (
     create_index,
     delete_document,
+    find_duplicate,
     get_client,
     get_document,
     index_chunks,
@@ -33,11 +35,18 @@ def _index() -> str:
 
 def ingest_file(path: Path, filename: str) -> dict:
     """파일 하나를 파싱→전처리→청킹→임베딩→색인한다. 요약(dict) 반환."""
+    content_hash = hashlib.md5(path.read_bytes()).hexdigest()
+    client = get_client()
+    dup = find_duplicate(client, _index(), content_hash, filename)  # 같은 내용, 다른 파일명
+    if dup:  # 내용이 완전히 같은 문서가 이미 있음 → 이 파일의 기존 청크만 정리하고 색인 안 함
+        delete_document(client, _index(), filename)
+        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "unknown"
+        return {"filename": filename, "filetype": ext, "chunk_count": 0, "duplicate_of": dup}
+
     doc = parse_document(path)  # 지원 안 하는 형식이면 ParserError → 422
     text = preprocess_pages(doc.pages)
     chunks = build_chunks(filename, chunk_by_window(text))
 
-    client = get_client()
     delete_document(client, _index(), filename)  # 재업로드 시 기존 청크 항상 먼저 제거
     if not chunks:
         return {"filename": filename, "filetype": doc.filetype, "chunk_count": 0}
@@ -45,7 +54,7 @@ def ingest_file(path: Path, filename: str) -> dict:
     embedder = get_embedder()
     vectors = embedder.embed([c.text for c in chunks])
     create_index(client, _index(), embedder.dimension)  # 없으면 생성
-    n = index_chunks(client, _index(), chunks, vectors)
+    n = index_chunks(client, _index(), chunks, vectors, content_hash=content_hash)
     return {"filename": filename, "filetype": doc.filetype, "chunk_count": n}
 
 

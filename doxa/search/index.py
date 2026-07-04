@@ -16,6 +16,7 @@ def build_mapping(dim: int) -> dict:
     return {
         "properties": {
             "filename": {"type": "keyword"},
+            "content_hash": {"type": "keyword"},  # 내용 동일 중복 방지용
             "index": {"type": "integer"},
             "indexed_at": {"type": "date"},
             "text": {"type": "text", "analyzer": "nori"},

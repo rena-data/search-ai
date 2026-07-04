@@ -69,13 +69,17 @@ def ingest_folder(root: Path, recursive: bool = False, force: bool = False) -> d
     current = _scan(root, recursive)
     to_ingest, to_delete = plan_changes(current, manifest)
 
-    ingested = failed = 0
+    ingested = failed = duplicated = 0
     for doc_id in to_ingest:
         try:
-            ingest_file(root / doc_id, doc_id)  # doc_id = 상대경로 → 식별자
+            res = ingest_file(root / doc_id, doc_id)  # doc_id = 상대경로 → 식별자
             manifest[doc_id] = current[doc_id]
-            ingested += 1
-            print(f"  ✓ 색인: {doc_id}")
+            if res.get("duplicate_of"):  # 내용 동일한 파일이 이미 있음 → 색인 안 함
+                duplicated += 1
+                print(f"  ⊘ 중복(내용 동일), 건너뜀: {doc_id}")
+            else:
+                ingested += 1
+                print(f"  ✓ 색인: {doc_id}")
         except Exception as exc:  # noqa: BLE001
             failed += 1
             print(f"  ✗ 실패: {doc_id} — {exc}")
@@ -86,12 +90,14 @@ def ingest_folder(root: Path, recursive: bool = False, force: bool = False) -> d
         print(f"  − 삭제: {doc_id}")
 
     _save(_manifest_path(root), manifest)
-    skipped = len(current) - ingested - failed
+    skipped = len(current) - ingested - failed - duplicated
     print(
-        f"\n완료 — 색인 {ingested} · 건너뜀 {skipped} · 삭제 {len(to_delete)} · 실패 {failed}"
+        f"\n완료 — 색인 {ingested} · 중복 {duplicated} · 건너뜀 {skipped} "
+        f"· 삭제 {len(to_delete)} · 실패 {failed}"
     )
     return {
         "ingested": ingested,
+        "duplicated": duplicated,
         "skipped": skipped,
         "removed": len(to_delete),
         "failed": failed,
