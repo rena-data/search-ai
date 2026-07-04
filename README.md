@@ -79,7 +79,7 @@ flowchart LR
 | **6** | 9 | FastAPI 통합(upload/search/document/delete) | ✅ 완료 |
 | **7** | 10 | RAG(retrieve → prompt → Ollama → answer) | ✅ 완료 |
 | **8** | 11 | Streamlit UI(업로드·검색·AI답변·문서 미리보기) | ✅ 완료 |
-| 9 | 12·13 | Docker Compose 전체 + 로깅/모니터링 | ⬜ 예정 |
+| **9** | 12·13 | Docker Compose 전체(ES+Ollama+API+UI) + 요청 로깅/모니터링 | ✅ 완료 |
 | 10 | 14·15 | 성능 개선 + README 마감 | ⬜ 예정 |
 
 > 그 외(로드맵 확장): CSV/MD/HWP/**Jupyter/TXT** 파서 · **OCR 전처리 개선** · 폴더 자동 색인 · **내용(해시) 중복 방지** ·
@@ -106,8 +106,12 @@ python scripts/generate_samples.py  # data/samples/ 에 포맷별 샘플 생성(
 uvicorn doxa.main:app --reload      # ① API (터미널1) → http://localhost:8000/docs
 streamlit run ui/streamlit_app.py   # ② UI  (터미널2) → http://localhost:8501
 
-docker compose up --build api       # (선택) Docker 실행
+docker compose up --build           # (선택) 전체 스택(ES+Ollama+API+UI) → UI http://localhost:8501
+docker compose exec ollama ollama pull qwen2.5:7b   # 최초 1회 모델 받기(볼륨에 유지)
 ```
+> 🐳 **전체 스택 통합(Sprint 9):** `docker compose up` 하나로 Elasticsearch·Ollama·API·UI가 함께 뜹니다
+> (색인 데이터·모델·임베딩 캐시는 볼륨에 유지). 모든 요청은 `request_id`와 함께 접근 로그(응답 `X-Request-ID` 헤더)로 남습니다.
+> macOS는 Docker에서 GPU를 못 써 Ollama가 느리므로, 개발 중엔 네이티브 `ollama serve`(brew)를 권장합니다.
 
 > ⚙️ **OCR 사전 요구(이미지·스캔 PDF):** 시스템에 Tesseract + 한글팩 필요 —
 > `brew install tesseract` 후 `kor.traineddata` 설치(또는 `brew install tesseract-lang`).

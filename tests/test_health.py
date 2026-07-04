@@ -18,3 +18,12 @@ def test_root_ok(client: TestClient) -> None:
     resp = client.get("/")
     assert resp.status_code == 200
     assert "health" in resp.json()
+
+
+def test_request_id_header(client: TestClient) -> None:
+    """요청 로깅 미들웨어가 응답에 X-Request-ID를 실어야 한다(관측성)."""
+    resp = client.get("/health")
+    assert resp.headers.get("X-Request-ID")  # 상관관계 ID 부여됨
+    # 클라이언트가 준 ID는 그대로 반향된다(로그 상관관계 유지)
+    r2 = client.get("/health", headers={"X-Request-ID": "trace-123"})
+    assert r2.headers.get("X-Request-ID") == "trace-123"

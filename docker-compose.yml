@@ -1,4 +1,12 @@
-# Sprint 5부터 Elasticsearch 추가. Streamlit 은 이후 Sprint(Phase 11/12)에서.
+# DoXA 전체 스택 (Sprint 9 · Phase 12).
+#   docker compose up --build           → ES + Ollama + API + UI 한 번에 기동
+#   docker compose up -d elasticsearch  → 개발 시 ES만
+#
+# ⚠️ Ollama 모델은 이미지에 없으므로 최초 1회 받아야 한다(볼륨에 유지됨):
+#   docker compose exec ollama ollama pull qwen2.5:7b
+# ponytail: 모델 자동 pull은 미구현(5GB·기동 지연). 자동화가 필요하면 init 서비스로 확장.
+# ponytail: macOS는 Docker에서 GPU(Metal) 미사용이라 Ollama가 느림 → 개발은
+#           네이티브 `ollama serve`(brew) 권장, compose ollama는 이식성/올인원 데모용.
 services:
   elasticsearch:
     build:
@@ -10,11 +18,26 @@ services:
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"      # 노트북 메모리 절약
     ports:
       - "127.0.0.1:9200:9200"   # 로컬 전용(보안 비활성 개발 ES → 외부 노출 금지)
+    volumes:
+      - esdata:/usr/share/elasticsearch/data   # 색인 데이터 유지(down 후에도 보존)
     healthcheck:
       test: ["CMD-SHELL", "curl -s http://localhost:9200 >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 12
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"   # 로컬 전용
+    volumes:
+      - ollama:/root/.ollama       # 받은 모델 유지(재기동/재빌드에도 보존)
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
 
   api:
     build:
@@ -26,7 +49,30 @@ services:
       DOXA_APP_ENV: local
       DOXA_LOG_LEVEL: INFO
       DOXA_ES_URL: http://elasticsearch:9200
+      DOXA_OLLAMA_HOST: http://ollama:11434
+    volumes:
+      - hfcache:/root/.cache/huggingface   # 임베딩 모델(~440MB) 캐시 유지
     depends_on:
       elasticsearch:
         condition: service_healthy
+      ollama:
+        condition: service_started   # 기동만 확인(모델 pull은 사용자가 별도로)
     restart: unless-stopped
+
+  ui:
+    build:
+      context: .
+      dockerfile: docker/ui.Dockerfile
+    ports:
+      - "127.0.0.1:8501:8501"   # 브라우저 접속점(로컬 전용)
+    environment:
+      DOXA_API_URL: http://api:8000   # UI(서버측)에서 API 컨테이너 호출
+      DOXA_AUTH_ENABLED: "true"       # 기본 로그인 admin/doxa1234 (반드시 변경)
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  esdata:
+  ollama:
+  hfcache:

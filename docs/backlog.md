@@ -13,7 +13,7 @@
 | **6 ✅** | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
 | **7 ✅** | 10 | RAG(retrieve → prompt → Ollama → answer) |
 | **8 ✅** | 11 | Streamlit UI(업로드·검색·AI답변·미리보기) |
-| 9 | 12,13 | Docker Compose 전체 + Logging/Monitoring |
+| **9 ✅** | 12,13 | Docker Compose 전체(ES+Ollama+API+UI) + 요청 로깅/모니터링 |
 | 10 | 14,15 | 성능개선(bulk/cache/async/parallel OCR) + README 마감 |
 
 ## Sprint 1 티켓
@@ -66,6 +66,10 @@
 - **DOXA-33** feat(ui): Streamlit 앱 — 업로드/검색/AI답변/문서 4개 탭
 - **DOXA-34** feat(ui): 백엔드 API(HTTP)만 호출(관심사 분리), API URL 환경변수화
 - **DOXA-35** docs: 실행법(uvicorn + streamlit) 안내
+
+## Sprint 9 티켓
+- **DOXA-49** feat(infra): docker-compose 전체 스택 통합 — Ollama·Streamlit UI 서비스 + 볼륨(색인 데이터·모델·임베딩 캐시 유지), `docker compose up`으로 올인원 기동
+- **DOXA-50** feat(api): 요청 로깅 미들웨어 — request_id 부여·`X-Request-ID` 헤더·method/path/status/소요시간(ms) 접근 로그(stdlib만)
 
 ## 로드맵 외 추가 작업 (사용자 요청, ✅ 완료)
 - **DOXA-36** feat(parsers): CSV·Markdown·HWP 파서 추가(총 8종), `~$`/숨김 파일 제외

@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from doxa import __version__
+from doxa.api.middleware import log_requests
 from doxa.api.routes import documents, health, search
 from doxa.core.config import get_settings
 from doxa.core.exceptions import register_exception_handlers
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.middleware("http")(log_requests)  # 접근 로그 + request_id (CORS보다 바깥에서 전체 시간 측정)
 
     register_exception_handlers(app)
     app.include_router(health.router)
