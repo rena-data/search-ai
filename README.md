@@ -95,7 +95,7 @@ Python 3.11 · FastAPI · Streamlit · Elasticsearch 8.x(nori 한글 형태소) 
 python-docx/pptx · openpyxl · olefile(HWP) · Tesseract(→PaddleOCR) ·
 SentenceTransformers(ko-sroberta) · Ollama(qwen2.5, →OpenAI 선택) · Docker
 
-선정 근거: [docs/adr/0001-tech-stack-selection.md](docs/adr/0001-tech-stack-selection.md) ·
+선정 근거: [docs/adr-0001-tech-stack-selection.md](docs/adr-0001-tech-stack-selection.md) ·
 아키텍처 상세: [docs/architecture.md](docs/architecture.md)
 
 ## 🚀 실행

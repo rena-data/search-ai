@@ -57,7 +57,7 @@ flowchart TD
 ## 5. 기술 스택 (요약)
 FastAPI · Streamlit · Elasticsearch 8.x(nori) · PyMuPDF · python-docx/pptx · openpyxl · olefile(HWP) ·
 Tesseract(→ PaddleOCR) · SentenceTransformers(ko-sroberta) · Ollama(→ OpenAI 선택) · Docker.
-결정 근거는 [ADR-0001](adr/0001-tech-stack-selection.md) 참조.
+결정 근거는 [ADR-0001](adr-0001-tech-stack-selection.md) 참조.
 
 ## 6. 실행 (Sprint 1 기준)
 ```bash
