@@ -6,7 +6,13 @@ import urllib.request
 
 import pytest
 
-from doxa.services.rag import _target_ext, build_system
+from doxa.services.rag import _filename_keywords, _target_ext, build_system
+
+
+def test_filename_keywords_josa_and_filler():
+    assert _filename_keywords("회의 파일 몇개?") == ["회의"]        # 조사동형 2글자 보존
+    assert _filename_keywords("자소서를 몇개") == ["자소서"]         # 끝 조사 제거
+    assert _filename_keywords("아니 자소서 파일 몇개") == ["자소서"]  # 대화 필러 제거
 
 
 def test_target_ext_handles_negation():

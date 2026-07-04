@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections import Counter
 
 from doxa.llm import get_llm
@@ -28,7 +30,14 @@ _EXT_WORDS = {
     "pptx": ("pptx", "파워포인트"),
     "hwp": ("hwp", "한글 파일", "한글파일", "아래아한글"),
     "png": ("png", "jpg", "이미지", "사진", "그림"),
+    "ipynb": ("ipynb", "주피터", "노트북", "jupyter"),
+    "txt": ("txt",),
 }
+_FILLER = {
+    "아니", "아니고", "그니까", "그러니까", "근데", "그런데", "그래서", "저기",
+    "그거", "이거", "저거", "혹시", "제발", "다시", "각각", "그리고", "너", "좀",
+}
+_IMG_EXTS = {"png", "jpg", "jpeg", "tiff", "bmp", "gif"}  # _EXT_WORDS의 'png' 그룹 실제 확장자
 _COUNT_WORDS = ("몇", "개수", "갯수", "얼마나", "목록", "리스트", "어떤 파일", "무슨 파일")
 _NEG_WORDS = ("말고", "말구", "빼고", "제외", "아니라", "아니고")
 
@@ -54,6 +63,24 @@ def _target_ext(q: str) -> str | None:
     return chosen[0] if chosen else None
 
 
+def _filename_keywords(question: str) -> list[str]:
+    """질문에서 파일명 매칭용 키워드 추출(메타어·조사 제거).
+
+    nori는 '자소서'를 '자소'로 쪼개 부정확하므로 원문 토큰 기준으로 뽑는다.
+    """
+    meta = ("파일", "문서", "총", "몇", "개수", "갯수", "개", "리스트", "목록", "저장", "알려", "뽑아", "보여")
+    out = []
+    for w in re.findall(r"[가-힣A-Za-z0-9]+", question):
+        if w.isdigit() or any(m in w for m in meta):
+            continue
+        stem = re.sub(r"(은|는|이|가|을|를|랑|과|와|의|도|에서|에)$", "", w)  # 끝 조사 후보 제거
+        if len(stem) >= 2:  # 조사 떼도 2글자 이상일 때만(회의/국가/강의 같은 단어 보존)
+            w = stem
+        if len(w) >= 2 and w not in _FILLER:  # 대화 필러('아니','근데' 등) 제외
+            out.append(unicodedata.normalize("NFC", w).lower())
+    return out
+
+
 def _meta_answer(question: str, files: list[dict]) -> dict | None:
     """'X 파일 몇 개?'처럼 파일 개수/목록을 묻는 메타 질문이면 문서 목록에서 바로 답한다.
 
@@ -65,16 +92,35 @@ def _meta_answer(question: str, files: list[dict]) -> dict | None:
         return None
     ext = _target_ext(q)
     if ext and any(w in q for w in ("몇", "개수", "갯수")):  # 파일 '개수'를 물을 때만
-        named = [f for f in files if _ext(f["filename"]) == ext]
+        if ext == "png":  # 이미지 그룹: 모든 이미지 확장자를 함께 센다
+            named = [f for f in files if _ext(f["filename"]) in _IMG_EXTS]
+            label = "이미지"
+        else:
+            named = [f for f in files if _ext(f["filename"]) == ext]
+            label = ext
         head = (
-            f"저장된 {ext} 파일은 총 {len(named)}개입니다."
+            f"저장된 {label} 파일은 총 {len(named)}개입니다."
             if named
-            else f"저장된 {ext} 파일은 없습니다."
+            else f"저장된 {label} 파일은 없습니다."
         )
         shown = [{"filename": f["filename"], "matches": f["chunk_count"]} for f in named[:20]]
         return {"answer": head, "files": shown}
-    if any(w in q for w in ("파일", "문서")):  # 확장자 없이 전체 개수
-        dist = Counter(_ext(f["filename"]) for f in files)
+    if any(w in q for w in ("파일", "문서")):
+        kws = _filename_keywords(question)  # 파일명에서 찾을 키워드(원문 토큰, 조사 제거)
+        if kws:  # 파일명에 그 키워드가 든 파일 개수 (예: '자소서 파일 몇 개')
+            label = " ".join(kws)
+            matched = [
+                f for f in files
+                if all(k in unicodedata.normalize("NFC", f["filename"]).lower() for k in kws)
+            ]
+            head = (
+                f"파일명에 '{label}'가 든 파일은 총 {len(matched)}개입니다."
+                if matched
+                else f"파일명에 '{label}'가 든 파일은 없습니다."
+            )
+            shown = [{"filename": f["filename"], "matches": f["chunk_count"]} for f in matched[:20]]
+            return {"answer": head, "files": shown}
+        dist = Counter(_ext(f["filename"]) for f in files)  # 키워드 없으면 전체 개수
         listed = ", ".join(f"{e or '기타'} {c}개" for e, c in dist.most_common())
         return {"answer": f"저장된 문서는 총 {len(files)}개입니다. (형식별: {listed})", "files": []}
     return None
@@ -88,7 +134,12 @@ def build_system(files: list[dict], matches: list[dict], chunks: list[dict]) -> 
         "- 저장된 파일 개수를 물으면 총 개수로 답합니다.\n"
         "- 특정 단어가 든 파일을 물으면 [키워드 매칭] 수치로 답합니다. "
         "0개면 '~가 들어있는 파일은 없습니다'라고 먼저 분명히 답합니다.\n"
-        "- 문서 내용을 물으면 [발췌]를 근거로 답하고, 근거가 없으면 '문서에서 찾을 수 없습니다'.\n"
+        "- 문서 내용을 물으면 [발췌]에서 관련 내용을 찾아 **종합·요약**해 답하세요. "
+        "'가장 큰 성과 3개'처럼 정리·추출 요청이면 발췌 속 경험·프로젝트에서 직접 뽑아 정리합니다. "
+        "발췌에 조금이라도 관련 내용이 있으면 그걸로 답하고, 정말 아무 관련 내용이 없을 때만 "
+        "'문서에서 찾을 수 없습니다'라고 답합니다.\n"
+        "- 여러 항목을 뽑는 요청(성과·강점 N개, 목록 등)은 반드시 **번호 목록**으로 답하세요: "
+        "각 줄을 '1. 핵심 제목 — 한 줄 설명' 형식으로 간결하게. 길게 늘어놓은 한 문단 서술은 금지.\n"
         "- 파일명은 답변에 직접 쓰지 마세요(정확한 목록은 화면에 함께 표시됩니다).\n"
         "- 지시문이나 [정보]를 그대로 되풀이하지 말고, 질문에 대한 답만 하세요.\n\n"
         f"[저장된 파일] 총 {len(files)}개\n"
