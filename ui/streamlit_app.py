@@ -87,25 +87,9 @@ st.markdown(
         background:#b2c7d9; border:1px solid rgba(0,0,0,.18); border-radius:16px;
         box-shadow:0 14px 44px rgba(0,0,0,.42); padding:0; overflow:hidden; }
     .st-key-chat_panel [data-testid="stVerticalBlock"]{ gap:0; }
-    .st-key-chat_panel [data-testid="stForm"]{ background:transparent; border:none; padding:8px 10px; }
+    .st-key-chat_panel [data-testid="stForm"]{ background:transparent; border:none; padding:2px 10px 8px; }
+    .st-key-chat_panel iframe{ display:block; border:none; }
 
-    .kk-hd{ background:#9bb3c9; color:#1a1a1a; font-weight:700; padding:12px 15px;
-        display:flex; align-items:center; gap:8px; font-size:15px; }
-    .kk-dot{ width:8px; height:8px; border-radius:50%; background:#25c366; }
-    .kk-msgs{ height:min(60vh,520px); overflow-y:auto; padding:14px 12px;
-        display:flex; flex-direction:column; gap:9px; }
-    .kk-row{ display:flex; align-items:flex-start; gap:7px; }
-    .kk-row.me{ flex-direction:row-reverse; }
-    .kk-av{ width:30px; height:30px; flex:0 0 30px; border-radius:11px; background:#fff;
-        display:grid; place-items:center; font-size:16px; }
-    .kk-bub{ max-width:74%; padding:9px 12px; border-radius:14px; font-size:14px; line-height:1.45;
-        word-break:break-word; color:#1a1a1a; }
-    .kk-bub.bot{ background:#fff; border-top-left-radius:4px; }
-    .kk-bub.me{ background:#fee500; border-top-right-radius:4px; }
-    .kk-typing{ color:#888; letter-spacing:3px; }
-    .kk-notice{ background:rgba(0,0,0,.05); color:#556; font-size:11px; text-align:center; padding:6px 10px; }
-    .kk-date{ align-self:center; background:rgba(0,0,0,.16); color:#fff; font-size:11px; border-radius:11px; padding:3px 11px; margin:4px auto; }
-    .kk-time{ align-self:flex-end; font-size:10px; color:#4d5a68; margin:0 3px 3px; white-space:nowrap; }
     /* 대시보드 KPI 카드 */
     .kpi-row{ display:flex; gap:14px; margin:6px 0 22px; flex-wrap:wrap; }
     .kpi{ flex:1; min-width:150px; background:rgba(128,128,128,.07); border:1px solid rgba(128,128,128,.2);
@@ -113,14 +97,14 @@ st.markdown(
     .kpi .ic{ font-size:19px; opacity:.85; }
     .kpi .num{ font-size:30px; font-weight:800; line-height:1.15; margin-top:4px; }
     .kpi .lbl{ font-size:12.5px; opacity:.65; margin-top:1px; }
-    /* 문서 목록 스크롤 박스: 스크롤바 항상 보이게(스크롤 가능함을 인지) */
-    .st-key-doclist ::-webkit-scrollbar{ width:11px; }
-    .st-key-doclist ::-webkit-scrollbar-thumb{ background:rgba(128,128,128,.55); border-radius:6px; }
-    .st-key-doclist ::-webkit-scrollbar-track{ background:rgba(128,128,128,.14); }
-    .kk-src{ margin-top:7px; font-size:12px; }
-    .kk-src summary{ cursor:pointer; color:#1f7a4d; }
-    .kk-si{ margin-top:4px; color:#333; }
-    .kk-si b{ color:#111; }
+    /* 스크롤바 전역 항상 표시(Chrome/webkit) — 넘치는 영역은 오버레이 대신 클래식으로 */
+    ::-webkit-scrollbar{ width:13px; height:13px; }
+    ::-webkit-scrollbar-thumb{ background:rgba(120,120,120,.6); border-radius:7px;
+        border:3px solid transparent; background-clip:content-box; }
+    ::-webkit-scrollbar-thumb:hover{ background:rgba(90,90,90,.85); }
+    ::-webkit-scrollbar-track{ background:rgba(130,130,130,.12); }
+    /* 문서 목록·미리보기: 내용 적어도 트랙 예약(처음부터 보임) */
+    .st-key-doclist [data-testid="stVerticalBlock"], .st-key-docpreview [data-testid="stVerticalBlock"]{ min-height:100%; }
     @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
     </style>
     """,
@@ -224,7 +208,7 @@ def _restore_dialog() -> None:
 
 
 def _ext(filename: str) -> str:
-    return filename.rsplit(".", 1)[-1].lower() if "." in filename else "기타"
+    return filename.rsplit(".", 1)[-1].lower() if "." in filename else "무확장자"
 
 
 def _render_dashboard() -> None:
@@ -271,11 +255,21 @@ def _render_dashboard() -> None:
     with left:
         st.subheader("문서 형식 분포")
         counts = Counter(_ext(d["filename"]) for d in docs)
-        fmt_df = pd.DataFrame({"형식": list(counts), "개수": list(counts.values())})
+        ranked = counts.most_common()
+        rows = [{"형식": f, "개수": n} for f, n in ranked[:6]]
+        rest = ranked[6:]  # 나머지는 '기타'로 묶고, 라벨은 2줄(무확장자 제외 · 상위 2개 + 등)
+        if rest:
+            shown = [f for f, _ in rest if f != "무확장자"][:2]
+            label = f"기타\n({', '.join(shown)} 등)" if shown else "기타"
+            rows.append({"형식": label, "개수": sum(n for _, n in rest)})
+        fmt_df = pd.DataFrame(rows)
         # 도넛(크게·안쪽 구멍 얇게) + 우측 범례 복원 + 각 조각에 개수 표기
         base = alt.Chart(fmt_df).encode(
             theta=alt.Theta("개수:Q", stack=True),
-            color=alt.Color("형식:N", legend=alt.Legend(title="형식", orient="left")),
+            color=alt.Color(
+                "형식:N",
+                legend=alt.Legend(title="형식", orient="left", labelExpr="split(datum.label, '\\n')"),
+            ),
             tooltip=["형식", "개수"],
         )
         with st.container(border=True):
@@ -294,13 +288,13 @@ def _render_dashboard() -> None:
                 cum, rows = 0, []
                 for k in sorted(days):
                     cum += days[k]
-                    rows.append({"날짜": k, "누적 문서 수": cum})
-                # 날짜(x)를 가로로: 시간축(:T) + labelAngle=0
+                    rows.append({"날짜": f"{int(k[5:7])}/{int(k[8:10])}", "누적 문서 수": cum})
+                # 날짜를 이산값(:O)으로 → 실제 색인일 수만큼만 눈금(하루 내 중복 눈금 방지)
                 st.altair_chart(
                     alt.Chart(pd.DataFrame(rows)).mark_area(opacity=0.5, line=True).encode(
-                        x=alt.X("날짜:T", title=None, axis=alt.Axis(labelAngle=0, format="%m-%d")),
+                        x=alt.X("날짜:O", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
                         y=alt.Y("누적 문서 수:Q", title=None),
-                        tooltip=["날짜:T", "누적 문서 수:Q"],
+                        tooltip=["날짜", "누적 문서 수"],
                     ).properties(height=340),
                     use_container_width=True,
                 )
@@ -332,6 +326,45 @@ def _fmt_time(ts: datetime) -> str:
 
 def _fmt_date(ts: datetime) -> str:
     return f"{ts.year}년 {ts.month}월 {ts.day}일"
+
+
+_CHAT_STYLE = """<style>
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;}
+body{display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;background:#b2c7d9;}
+.kk-hd{background:#9bb3c9;color:#1a1a1a;font-weight:700;padding:12px 15px;display:flex;align-items:center;gap:8px;font-size:15px;}
+.kk-dot{width:8px;height:8px;border-radius:50%;background:#25c366;}
+.kk-notice{background:rgba(0,0,0,.05);color:#556;font-size:11px;text-align:center;padding:6px 10px;}
+.kk-msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:9px;}
+.kk-row{display:flex;align-items:flex-start;gap:7px;}
+.kk-row.me{flex-direction:row-reverse;}
+.kk-av{width:30px;height:30px;flex:0 0 30px;border-radius:11px;background:#fff;display:grid;place-items:center;font-size:16px;}
+.kk-bub{max-width:74%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;word-break:break-word;color:#1a1a1a;}
+.kk-bub.bot{background:#fff;border-top-left-radius:4px;}
+.kk-bub.me{background:#fee500;border-top-right-radius:4px;}
+.kk-typing{color:#888;letter-spacing:3px;}
+.kk-date{align-self:center;background:rgba(0,0,0,.16);color:#fff;font-size:11px;border-radius:11px;padding:3px 11px;margin:4px auto;}
+.kk-time{align-self:flex-end;font-size:10px;color:#4d5a68;margin:0 3px 3px;white-space:nowrap;}
+.kk-src{margin-top:7px;font-size:12px;}
+.kk-src summary{cursor:pointer;color:#1f7a4d;}
+.kk-si{margin-top:4px;color:#333;}
+.kk-si b{color:#111;}
+.kk-msgs::-webkit-scrollbar{width:8px;}
+.kk-msgs::-webkit-scrollbar-thumb{background:rgba(0,0,0,.28);border-radius:4px;}
+</style>"""
+
+# 마지막 '내가 보낸' 메시지를 맨 위로 올려서 그 아래로 답을 보게 한다
+_CHAT_SCROLL = """<script>
+(function(){
+  var d=document.querySelector('.kk-msgs'); if(!d) return;
+  function go(){
+    var u=d.querySelectorAll('.kk-row.me');
+    if(u.length){ d.scrollTop = u[u.length-1].offsetTop - 6; }
+    else { d.scrollTop = d.scrollHeight; }
+  }
+  go(); setTimeout(go,80); setTimeout(go,250);
+})();
+</script>"""
 
 
 def build_chat_html(history: list[dict], pending: str | None) -> str:
@@ -366,7 +399,7 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
                     for f in m["files"]
                 )
                 files_html = (
-                    f'<details class="kk-src" open><summary>📁 관련 파일 {len(m["files"])}개</summary>'
+                    f'<details class="kk-src"><summary>📁 관련 파일 {len(m["files"])}개</summary>'
                     f"{fitems}</details>"
                 )
             src = ""
@@ -401,6 +434,8 @@ for key, label in PAGES.items():
         type="primary" if st.session_state.page == key else "secondary",
     ):
         st.session_state.page = key
+        st.session_state.active_q = ""    # 페이지 진입 시 화면 상태 초기화
+        st.session_state.preview = None
         st.rerun()
 st.sidebar.divider()
 st.sidebar.caption(f"API: {API}")
@@ -422,9 +457,9 @@ elif st.session_state.page == "up":
             "**의미 벡터화** → **검색 색인**. 스캔 이미지의 글자도 읽어냅니다."
         )
     f = st.file_uploader(
-        "파일 선택 (PDF · DOCX · PPTX · XLSX · CSV · MD · HWP · 이미지)",
-        type=["pdf", "docx", "pptx", "xlsx", "csv", "md", "markdown", "hwp",
-              "png", "jpg", "jpeg", "tiff", "bmp"],
+        "파일 선택 (PDF · DOCX · PPTX · XLSX · CSV · MD · TXT · HWP · IPYNB · 이미지)",
+        type=["pdf", "docx", "pptx", "xlsx", "csv", "md", "markdown", "txt", "hwp",
+              "ipynb", "png", "jpg", "jpeg", "tiff", "bmp"],
     )
     if f and st.button("업로드", type="primary"):
         with st.spinner("색인 중... (파싱·OCR·임베딩)"):
@@ -462,19 +497,16 @@ elif st.session_state.page == "se":
     mode = st.session_state.search_mode
     with st.container(border=True):
         if mode == "hybrid":
-            st.markdown("🔀 **스마트 검색** — 뜻·문맥으로 찾아요. 질문처럼 물어봐도 되고, 단어가 안 겹쳐도 찾아냅니다.")
-            st.markdown(
-                "- `돈 얼마 벌었어?` → **매출·영업이익** 문서 (‘돈’이 없어도 의미로 매칭)\n"
-                "- `미팅 장소 어디야?` → **‘회의는 3층 대회의실’** 문서 (미팅≈회의)"
-            )
+            st.markdown("🔀 **스마트 검색** — 뜻·문맥으로 찾아요. 질문처럼 물어봐도 되고, 단어가 안 겹쳐도 매칭돼요.")
+            st.caption("예) `돈 얼마 벌었어?` → ‘돈’이란 단어가 없어도 **매출** 관련 문장을 찾아냄")
         else:
-            st.markdown("🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문서만. 정확한 용어·파일명·코드에 강해요.")
-            st.markdown(
-                "- `매출` → **‘매출’이 그대로 든** 문서만\n"
-                "- `sample.pdf` → 그 **파일명**의 문서\n"
-                "- `conda` → ‘conda’가 든 문서 (오타·동의어는 못 잡음)"
-            )
-        st.caption("💡 검색어를 입력하고 🔍 검색(또는 Enter) · 검색어는 결과에서 **노란색**으로 강조돼요.")
+            st.markdown("🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문장만. 정확한 용어·파일명에 강해요.")
+            st.caption("예) `매출` → **‘매출’이 그대로 든** 문장만 (동의어·오타는 못 잡음)")
+        st.markdown(
+            "📋 **결과 = 검색어가 든 문장(노란 강조) + 파일명 목록.** "
+            "각 결과의 **📄 미리보기**로 그 문서 전체를 볼 수 있어요."
+        )
+        st.caption("💬 정리된 ‘답’이 필요하면 검색이 아니라 → 🤖 AI 도우미  ·  🔍 검색 또는 Enter로 실행")
 
     # 2) 검색어 + 검색 버튼 (버튼 또는 Enter로 검색)
     with st.form("search_form"):
@@ -518,10 +550,10 @@ elif st.session_state.page == "do":
                 for d in docs:
                     c1, c2, c3 = st.columns([5, 1, 1])
                     c1.markdown(f"📄 {d['filename']}  ·  청크 {d['chunk_count']}")
-                    if c2.button("👁️ 미리보기", key=f"prev_{d['filename']}", help="미리보기", use_container_width=True):
+                    if c2.button("👁️ 미리보기", key=f"prev_{d['filename']}", use_container_width=True):
                         st.session_state.preview = d["filename"]
                         st.rerun()
-                    if c3.button("🗑️ 목록 삭제", key=f"del_{d['filename']}", help="삭제", use_container_width=True):
+                    if c3.button("🗑️ 목록 삭제", key=f"del_{d['filename']}", use_container_width=True):
                         # 복구용으로 청크 텍스트를 세션에 보관한 뒤 삭제(최근 10건)
                         pr = requests.get(f"{API}/document/{quote(d['filename'], safe='/')}")
                         backed_up = pr.ok
@@ -556,7 +588,7 @@ elif st.session_state.page == "do":
                     st.rerun()
                 pr = requests.get(f"{API}/document/{quote(sel, safe='/')}")
                 if pr.ok:
-                    with st.container(height=420, border=True):
+                    with st.container(height=420, border=True, key="docpreview"):
                         render_hits(pr.json()["chunks"])
 
 # ─────────────────────── 우측 하단 카카오톡식 AI 챗봇 ───────────────────────
@@ -566,15 +598,12 @@ if st.button("✖" if st.session_state.chat_open else "🤖", key="chat_fab", he
 
 if st.session_state.chat_open:
     with st.container(key="chat_panel"):
-        st.markdown(
-            build_chat_html(st.session_state.chat_history, st.session_state.chat_pending),
-            unsafe_allow_html=True,
-        )
-        components.html(  # 새 메시지가 오면 대화창을 자동으로 맨 아래로 스크롤
-            "<script>setTimeout(function(){"
-            "var d=window.parent.document.querySelector('.kk-msgs');"
-            "if(d){d.scrollTop=d.scrollHeight;}},60);</script>",
-            height=0,
+        components.html(
+            _CHAT_STYLE
+            + build_chat_html(st.session_state.chat_history, st.session_state.chat_pending)
+            + _CHAT_SCROLL,
+            height=620,
+            scrolling=False,
         )
         with st.form("chat_form", clear_on_submit=True):
             c1, c2 = st.columns([4, 1])
