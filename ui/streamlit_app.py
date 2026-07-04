@@ -43,8 +43,10 @@ def _require_login() -> None:
     if ok:
         exp_u = os.getenv("DOXA_LOGIN_USER", "admin")
         exp_p = os.getenv("DOXA_LOGIN_PW", "doxa1234")
-        # compare_digest: 타이밍 공격 방지
-        if hmac.compare_digest(user, exp_u) and hmac.compare_digest(pw, exp_p):
+        # compare_digest: 타이밍 공격 방지. bytes로 비교(str은 비ASCII 입력 시 TypeError → 한글 비번 크래시)
+        if hmac.compare_digest(user.encode(), exp_u.encode()) and hmac.compare_digest(
+            pw.encode(), exp_p.encode()
+        ):
             st.session_state.authed = True
             st.rerun()
         st.error("아이디 또는 비밀번호가 올바르지 않습니다.")
