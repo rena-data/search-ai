@@ -15,6 +15,7 @@ from doxa.embedding import get_embedder
 from doxa.models.chunk import build_chunks
 from doxa.parsers import parse_document
 from doxa.preprocess import preprocess_pages
+from doxa.rerank import rerank
 from doxa.search import (
     create_index,
     delete_document,
@@ -59,12 +60,22 @@ def ingest_file(path: Path, filename: str) -> dict:
 
 
 def search(query: str, mode: str = "hybrid", size: int = 5) -> list[dict]:
-    """검색. mode=bm25(키워드) 또는 hybrid(키워드+의미)."""
+    """검색. mode=bm25(키워드) 또는 hybrid(키워드+의미).
+
+    rerank_enabled면 후보를 넉넉히(rerank_candidates) 뽑아 cross-encoder로 재정렬 후 상위 size개.
+    /ask(RAG)도 이 함수를 거치므로 재랭킹 이득을 함께 받는다.
+    """
+    settings = get_settings()
     client = get_client()
+    candidates = max(size, settings.rerank_candidates) if settings.rerank_enabled else size
     if mode == "bm25":
-        return search_bm25(client, _index(), query, size)
-    vector = get_embedder().embed_query(query)
-    return search_hybrid(client, _index(), query, vector, size)
+        hits = search_bm25(client, _index(), query, candidates)
+    else:
+        vector = get_embedder().embed_query(query)
+        hits = search_hybrid(client, _index(), query, vector, candidates)
+    if settings.rerank_enabled and len(hits) > 1:
+        hits = rerank(query, hits, size)
+    return hits[:size]
 
 
 def list_documents() -> list[dict]:

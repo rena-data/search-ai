@@ -32,3 +32,17 @@ def test_rrf_merge_prefers_agreement():
 
 def test_rrf_merge_single_ranking():
     assert rrf_merge(["x", "y"], []) == ["x", "y"]
+
+
+def test_rerank_reorders_by_cross_encoder_score(monkeypatch):
+    """cross-encoder 점수 순으로 재정렬하고 top_k만 남긴다(실제 모델 없이 mock)."""
+    from doxa import rerank as rr
+
+    class _Fake:
+        def predict(self, pairs):
+            return [0.1, 0.9, 0.5]  # 2번째가 최고, 3번째가 차선
+
+    monkeypatch.setattr(rr, "get_reranker", lambda: _Fake())
+    hits = [{"text": "a"}, {"text": "b"}, {"text": "c"}]
+    assert [h["text"] for h in rr.rerank("질문", hits, top_k=2)] == ["b", "c"]
+    assert rr.rerank("q", [{"text": "x"}], top_k=5) == [{"text": "x"}]  # 후보 1개 → 그대로
