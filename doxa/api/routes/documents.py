@@ -49,7 +49,7 @@ def list_documents() -> DocumentListResponse:
 def upload(file: UploadFile = File(..., description="색인할 문서 파일 하나")) -> UploadResponse:
     """파일 하나를 올리면 **글자 추출(스캔은 OCR) → 분할 → 벡터화 → 색인**까지 자동 처리합니다.
 
-    - 지원 형식: PDF · Word(docx) · PPT(pptx) · Excel(xlsx) · CSV · Markdown · HWP · 이미지
+    - 지원 형식: PDF · Word(docx) · PPT(pptx) · Excel(xlsx) · CSV · Markdown · TXT · HWP · Jupyter(.ipynb) · 이미지
     - 지원하지 않는 형식은 422로 거절합니다.
     - 색인이 끝나면 `/search`·`/ask` 에서 바로 검색됩니다.
     - 폴더를 통째로 넣으려면 터미널에서 `python -m scripts.ingest_folder <폴더>` 를 쓰세요.

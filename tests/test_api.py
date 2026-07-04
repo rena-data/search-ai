@@ -67,9 +67,9 @@ def test_full_document_flow(client, tmp_path):
 
 
 def test_upload_unsupported_type_returns_422(client, tmp_path):
-    path = tmp_path / "note.txt"
+    path = tmp_path / "note.xyz"  # .txt는 이제 지원 → 진짜 미지원 확장자로
     path.write_text("hi")
     with open(path, "rb") as f:
-        r = client.post("/upload", files={"file": ("note.txt", f, "text/plain")})
+        r = client.post("/upload", files={"file": ("note.xyz", f, "application/octet-stream")})
     assert r.status_code == 422  # ParserError → DoxaError 핸들러
     assert r.json()["code"] == "parser_error"

@@ -56,7 +56,7 @@ def test_csv(tmp_path):
 
 def test_md(tmp_path):
     doc = parse_document(make_md(tmp_path / "s.md"))
-    assert doc.filetype == "markdown"
+    assert doc.filetype == "md"  # 확장자 기반(md/markdown/txt 각각)
     assert "매출" in doc.text
 
 
@@ -72,7 +72,7 @@ def test_registry_picks_by_extension(tmp_path):
 
 
 def test_unsupported_format_raises(tmp_path):
-    f = tmp_path / "note.txt"
+    f = tmp_path / "note.xyz"  # 실제 미지원 확장자(.txt는 이제 지원)
     f.write_text("hi")
     with pytest.raises(ParserError):
         get_parser(f)

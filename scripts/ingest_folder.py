@@ -43,14 +43,18 @@ def _save(path: Path, data: dict) -> None:
 
 
 def _scan(root: Path, recursive: bool) -> dict[str, float]:
-    """{상대경로: 수정시각} — 지원 확장자 파일만."""
+    """{상대경로: 수정시각} — 지원 확장자 파일만(임시·숨김 파일/폴더 제외)."""
     files = root.rglob("*") if recursive else root.glob("*")
-    return {
-        str(p.relative_to(root)): p.stat().st_mtime
-        for p in files
-        # ~$: 오피스 임시/잠금파일, .: 숨김파일 → 제외
-        if p.is_file() and p.suffix.lower() in SUPPORTED and not p.name.startswith(("~$", "."))
-    }
+    out: dict[str, float] = {}
+    for p in files:
+        if not p.is_file() or p.suffix.lower() not in SUPPORTED:
+            continue
+        rel = p.relative_to(root)
+        # ~$: 오피스 임시, .: 숨김 파일/폴더(.ipynb_checkpoints 등) → 경로 어디든 있으면 제외
+        if any(part.startswith(("~$", ".")) for part in rel.parts):
+            continue
+        out[str(rel)] = p.stat().st_mtime
+    return out
 
 
 def plan_changes(current: dict, manifest: dict) -> tuple[list[str], list[str]]:

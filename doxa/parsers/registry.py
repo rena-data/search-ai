@@ -16,6 +16,7 @@ from doxa.parsers.docx import DocxParser
 from doxa.parsers.hwp import HwpParser
 from doxa.parsers.image import ImageParser
 from doxa.parsers.markdown import MarkdownParser
+from doxa.parsers.notebook import NotebookParser
 from doxa.parsers.pdf import PdfParser
 from doxa.parsers.pptx import PptxParser
 from doxa.parsers.xlsx import XlsxParser
@@ -27,6 +28,7 @@ _PARSERS: list[Parser] = [
     XlsxParser(),
     CsvParser(),
     MarkdownParser(),
+    NotebookParser(),
     HwpParser(),
     ImageParser(),
 ]
