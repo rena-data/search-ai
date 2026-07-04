@@ -91,6 +91,12 @@
 - **DOXA-47** feat(search): 내용(md5) 기반 중복 문서 방지(content_hash·find_duplicate), 기존 중복 정리 — 이름 같아도 내용 다르면 유지
 - **DOXA-48** chore: 기본 LLM qwen2.5:7b 전환(3b는 DOXA_LLM_MODEL로), 문서 목록 한글(NFC) 오름차순 정렬
 
+## 선택 확장 2차 (사용자 요청, ✅ 완료)
+- **DOXA-54** feat(search): **cross-encoder 재랭킹** — 후보를 넉넉히(rerank_candidates) 뽑아 (질문, 청크)를 재채점해 상위 정밀도↑. sentence-transformers 재사용(신규 의존성 0), 최초 사용 시 lazy 로드. `/search`·`/ask` 공통 적용
+- **DOXA-55** feat(parsers): **네이티브 표 추출** — PDF는 PyMuPDF `find_tables`, DOCX는 python-docx `tables` → 구조 텍스트로 색인(무료·기존 의존성). 스캔 문서 표는 PaddleOCR(PP-Structure) 선택 확장
+- **DOXA-56** perf(parsers): 스캔 PDF **배치 렌더 OCR** — `ocr_batch_pages` 단위로 렌더→OCR→비움(초대형 스캔본 PNG 누적 메모리 상한)
+- **DOXA-57** feat(parsers): **DOCX 페이지 수 정확화** — `docProps/app.xml`의 `<Pages>` 사용(Word 저장 문서), 없으면 1 폴백
+
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약
 - [ ] 로깅 · 예외 처리

@@ -85,15 +85,16 @@ flowchart LR
 > ✅ **10 스프린트 로드맵 완주.** 이후는 필요 시 확장(표 인식·재랭킹 등).
 
 > 그 외(로드맵 확장): CSV/MD/HWP/**Jupyter/TXT** 파서 · **OCR 전처리 개선** · 폴더 자동 색인 · **내용(해시) 중복 방지** ·
-> 검색 하이라이트/발췌 · 대시보드 · 로그인 · 문서 삭제/**복구** · **파일 개수 질의 챗봇** · qwen2.5:7b 기본
+> 검색 하이라이트/발췌 · 대시보드 · 로그인 · 문서 삭제/**복구** · **파일 개수 질의 챗봇** · qwen2.5:7b 기본 ·
+> **cross-encoder 재랭킹** · **네이티브 표 추출**(PDF·DOCX) · 스캔 배치 렌더 OCR
 > 상세 백로그: [docs/backlog.md](docs/backlog.md)
 
 ---
 
 ## 🧰 기술 스택
-Python 3.11 · FastAPI · Streamlit · Elasticsearch 8.x(nori 한글 형태소) · PyMuPDF ·
-python-docx/pptx · openpyxl · olefile(HWP) · Tesseract(→PaddleOCR) ·
-SentenceTransformers(ko-sroberta) · Ollama(qwen2.5, →OpenAI 선택) · Docker
+Python 3.11 · FastAPI · Streamlit · Elasticsearch 8.x(nori 한글 형태소) · PyMuPDF(표 추출 `find_tables`) ·
+python-docx/pptx · openpyxl · olefile(HWP) · Tesseract(스캔 표는 →PaddleOCR 선택) ·
+SentenceTransformers(ko-sroberta 임베딩 + cross-encoder 재랭킹) · Ollama(qwen2.5, →OpenAI 선택) · Docker
 
 선정 근거: [docs/adr-0001-tech-stack-selection.md](docs/adr-0001-tech-stack-selection.md) ·
 아키텍처 상세: [docs/architecture.md](docs/architecture.md)
