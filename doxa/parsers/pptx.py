@@ -11,7 +11,7 @@ from pptx import Presentation
 
 from doxa.core.exceptions import ParserError
 from doxa.models.document import ParsedDocument
-from doxa.parsers.base import Parser, fs_created_at
+from doxa.parsers.base import Parser
 
 
 class PptxParser(Parser):
@@ -32,11 +32,9 @@ class PptxParser(Parser):
             ]
             pages.append("\n".join(texts))
 
-        created = prs.core_properties.created
         return ParsedDocument(
             filename=path.name,
             filetype="pptx",
-            created_at=created or fs_created_at(path),
             page_count=len(pages),
             pages=pages,
         )

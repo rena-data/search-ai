@@ -13,7 +13,7 @@ from docx import Document
 
 from doxa.core.exceptions import ParserError
 from doxa.models.document import ParsedDocument
-from doxa.parsers.base import Parser, fs_created_at
+from doxa.parsers.base import Parser
 
 
 class DocxParser(Parser):
@@ -27,12 +27,10 @@ class DocxParser(Parser):
 
         paragraphs = [p.text for p in document.paragraphs if p.text.strip()]
         text = "\n".join(paragraphs)
-        created = document.core_properties.created  # datetime | None
 
         return ParsedDocument(
             filename=path.name,
             filetype="docx",
-            created_at=created or fs_created_at(path),
             page_count=1,  # ponytail: Word는 페이지 수 미저장 → 1. 페이지 단위 검색이 필요해지면 headless 렌더링으로 산출.
             pages=[text],
         )

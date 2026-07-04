@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-
 import pytest
 
 from doxa.core.exceptions import ParserError
@@ -23,7 +21,6 @@ def test_docx(tmp_path):
     assert doc.filetype == "docx"
     assert "매출" in doc.text
     assert doc.page_count == 1
-    assert isinstance(doc.created_at, datetime)
 
 
 def test_pptx(tmp_path):

@@ -12,7 +12,7 @@ from PIL import Image
 from doxa.core.exceptions import ParserError
 from doxa.models.document import ParsedDocument
 from doxa.ocr import clean_ocr_text, get_ocr_engine
-from doxa.parsers.base import Parser, fs_created_at
+from doxa.parsers.base import Parser
 
 
 class ImageParser(Parser):
@@ -28,7 +28,6 @@ class ImageParser(Parser):
         return ParsedDocument(
             filename=path.name,
             filetype="image",
-            created_at=fs_created_at(path),
             page_count=1,
             pages=[text],
         )

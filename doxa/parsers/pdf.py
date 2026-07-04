@@ -18,7 +18,7 @@ import fitz  # PyMuPDF
 from doxa.core.config import get_settings
 from doxa.core.exceptions import ParserError
 from doxa.models.document import ParsedDocument
-from doxa.parsers.base import Parser, fs_created_at, parse_pdf_date
+from doxa.parsers.base import Parser
 
 
 def _looks_garbage(text: str) -> bool:
@@ -53,7 +53,6 @@ class PdfParser(Parser):
                     pages.append("")  # 자리 확보 → 아래 OCR 결과로 채움
                 else:
                     pages.append(text)
-            created = parse_pdf_date(doc.metadata.get("creationDate"))
             page_count = doc.page_count
         finally:
             doc.close()
@@ -64,7 +63,6 @@ class PdfParser(Parser):
         return ParsedDocument(
             filename=path.name,
             filetype="pdf",
-            created_at=created or fs_created_at(path),
             page_count=page_count,
             pages=pages,
         )

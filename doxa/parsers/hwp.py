@@ -15,7 +15,7 @@ import olefile
 
 from doxa.core.exceptions import ParserError
 from doxa.models.document import ParsedDocument
-from doxa.parsers.base import Parser, fs_created_at
+from doxa.parsers.base import Parser
 
 _PARA_TEXT = 0x43  # HWPTAG_PARA_TEXT
 _EXT_CTRL = {1, 2, 3, 4, 5, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23}  # 8-단위 확장 제어문자
@@ -83,7 +83,6 @@ class HwpParser(Parser):
         return ParsedDocument(
             filename=path.name,
             filetype="hwp",
-            created_at=fs_created_at(path),
             page_count=len(pages) or 1,
             pages=pages or [""],
         )

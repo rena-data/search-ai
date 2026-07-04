@@ -12,7 +12,7 @@ from openpyxl import load_workbook
 
 from doxa.core.exceptions import ParserError
 from doxa.models.document import ParsedDocument
-from doxa.parsers.base import Parser, fs_created_at
+from doxa.parsers.base import Parser
 
 
 class XlsxParser(Parser):
@@ -33,14 +33,12 @@ class XlsxParser(Parser):
                     if cells:
                         rows.append("\t".join(cells))
                 pages.append("\n".join(rows))
-            created = wb.properties.created
         finally:
             wb.close()
 
         return ParsedDocument(
             filename=path.name,
             filetype="xlsx",
-            created_at=created or fs_created_at(path),
             page_count=len(pages),
             pages=pages,
         )
