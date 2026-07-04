@@ -14,6 +14,7 @@ import hmac
 import html
 import os
 import re
+import unicodedata
 from collections import Counter
 from datetime import datetime
 from urllib.parse import quote
@@ -539,7 +540,9 @@ elif st.session_state.page == "do":
     if not r.ok:
         st.error(f"{r.status_code}: {r.text}")
     else:
-        docs = r.json()["documents"]
+        docs = sorted(
+            r.json()["documents"], key=lambda d: unicodedata.normalize("NFC", d["filename"])
+        )  # 한글(NFC) 오름차순
         if not docs:
             st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
         else:
