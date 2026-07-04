@@ -43,6 +43,8 @@ def test_rerank_reorders_by_cross_encoder_score(monkeypatch):
             return [0.1, 0.9, 0.5]  # 2번째가 최고, 3번째가 차선
 
     monkeypatch.setattr(rr, "get_reranker", lambda: _Fake())
-    hits = [{"text": "a"}, {"text": "b"}, {"text": "c"}]
-    assert [h["text"] for h in rr.rerank("질문", hits, top_k=2)] == ["b", "c"]
+    hits = [{"text": "a", "score": 5.0}, {"text": "b", "score": 4.0}, {"text": "c", "score": 3.0}]
+    out = rr.rerank("질문", hits, top_k=2)
+    assert [h["text"] for h in out] == ["b", "c"]
+    assert [h["score"] for h in out] == [0.9, 0.5]  # 옛 BM25 점수 대신 재랭킹 점수로 갱신(순서와 일치)
     assert rr.rerank("q", [{"text": "x"}], top_k=5) == [{"text": "x"}]  # 후보 1개 → 그대로

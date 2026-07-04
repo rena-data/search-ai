@@ -124,6 +124,10 @@ docker compose exec ollama ollama pull qwen2.5:7b   # 최초 1회 모델 받기(
 > 첫 임베딩 시 한글 모델(~440MB)이 자동 다운로드됩니다. ES 이미지는 한글 형태소 분석기(nori) 포함.
 > 데모(BM25 vs 하이브리드 비교): `python -m scripts.demo_search`
 
+> ⚡ **재랭킹 기본 ON:** 검색·RAG는 cross-encoder 재랭킹을 기본 사용합니다 —
+> **첫 검색 시 재랭커(~470MB)가 추가로 다운로드**되고 매 검색마다 CPU 재채점이 붙습니다(정밀도↑·지연 소폭↑).
+> 끄려면 `DOXA_RERANK_ENABLED=false`.
+
 > 🤖 **AI 답변(RAG, `/ask`) 사용:** 로컬 LLM Ollama 필요 —
 > `brew install ollama` → `ollama serve` → `ollama pull qwen2.5:7b`(권장, 답변 품질↑) 또는 `qwen2.5:3b`(가벼움).
 > 모델은 `DOXA_LLM_MODEL` 로 지정. 없으면 `/ask`가 502를 반환합니다(검색·업로드는 정상).

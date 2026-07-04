@@ -67,14 +67,15 @@ def search(query: str, mode: str = "hybrid", size: int = 5) -> list[dict]:
     """
     settings = get_settings()
     client = get_client()
-    candidates = max(size, settings.rerank_candidates) if settings.rerank_enabled else size
+    # 재랭킹 시 반환 수보다 넉넉히(size + rerank_candidates) 뽑아야 21~40위의 더 나은 청크도 끌어올린다.
+    candidates = size + settings.rerank_candidates if settings.rerank_enabled else size
     if mode == "bm25":
         hits = search_bm25(client, _index(), query, candidates)
     else:
         vector = get_embedder().embed_query(query)
         hits = search_hybrid(client, _index(), query, vector, candidates)
-    if settings.rerank_enabled and len(hits) > 1:
-        hits = rerank(query, hits, size)
+    if settings.rerank_enabled:
+        return rerank(query, hits, size)  # rerank가 상위 size로 잘라 반환(빈/1개도 처리)
     return hits[:size]
 
 

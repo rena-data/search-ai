@@ -24,10 +24,11 @@ def get_reranker():
 def rerank(query: str, hits: list[dict[str, Any]], top_k: int) -> list[dict[str, Any]]:
     """(query, hit["text"]) 쌍을 cross-encoder로 재채점해 상위 top_k를 반환한다.
 
-    후보가 0~1개면 재정렬 의미가 없어 그대로 잘라 반환(모델 로드도 생략).
+    재정렬한 순서와 노출 점수가 어긋나지 않도록 각 hit의 ``score``를 cross-encoder 점수로
+    덮어쓴다(기존 BM25/RRF 점수를 그대로 두면 순서와 점수가 불일치). 후보 0~1개면 그대로 반환.
     """
     if len(hits) <= 1:
         return hits[:top_k]
     scores = get_reranker().predict([(query, h.get("text", "")) for h in hits])
     order = sorted(range(len(hits)), key=lambda i: float(scores[i]), reverse=True)
-    return [hits[i] for i in order[:top_k]]
+    return [{**hits[i], "score": float(scores[i])} for i in order[:top_k]]

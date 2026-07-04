@@ -58,10 +58,8 @@ class PdfParser(Parser):
                             pages[j] = t
                         pending = []
                 else:
-                    if settings.extract_tables:  # 네이티브 페이지의 표를 구조 텍스트로 보강
-                        tables = _extract_tables(page)
-                        if tables:
-                            text = f"{text}\n\n{tables}"
+                    # get_text()는 표 셀 텍스트도 이미 포함하므로 find_tables 마크다운을 덧붙이면
+                    # 같은 내용이 이중 색인돼 BM25 가중을 왜곡한다 → 네이티브 텍스트만 사용.
                     pages[i] = text
         finally:
             doc.close()
@@ -103,22 +101,3 @@ def _ocr_png(png: bytes) -> str:
 
     image = Image.open(io.BytesIO(png))
     return clean_ocr_text(get_ocr_engine().image_to_text(image))
-
-
-def _extract_tables(page) -> str:
-    """네이티브 PDF 페이지의 표를 마크다운으로 추출한다(PyMuPDF find_tables — 무료·기존 의존성).
-
-    스캔 페이지(텍스트 레이어 없음)는 표 검출이 안 돼 자연히 빈 문자열이다. 스캔 문서의
-    표 구조 인식이 필요하면 PaddleOCR(PP-Structure)를 OCR 엔진으로 붙일 수 있다(선택 확장).
-    """
-    try:
-        found = page.find_tables()
-    except Exception:  # 일부 페이지에서 find_tables가 예외 → 표 없음으로 처리
-        return ""
-    out = []
-    for table in found.tables:
-        try:
-            out.append(table.to_markdown())
-        except Exception:
-            continue
-    return "\n\n".join(out)

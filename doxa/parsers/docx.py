@@ -42,10 +42,16 @@ class DocxParser(Parser):
 
 
 def _table_text(table) -> str:
-    """표를 행별 탭 구분 텍스트로 변환(셀 내부 공백은 정규화)."""
+    """표를 행별 탭 구분 텍스트로 변환. 병합 셀은 row.cells에서 같은 셀 객체가 반복되므로
+    내부 요소(_tc) 기준으로 중복을 제거한다(안 하면 병합 셀 내용이 여러 번 색인됨)."""
     rows = []
     for row in table.rows:
-        cells = [" ".join(c.text.split()) for c in row.cells]
+        seen, cells = set(), []
+        for c in row.cells:
+            if c._tc in seen:  # 병합으로 반복된 동일 셀 → 스킵
+                continue
+            seen.add(c._tc)
+            cells.append(" ".join(c.text.split()))
         if any(cells):
             rows.append("\t".join(cells))
     return "\n".join(rows)
@@ -59,6 +65,8 @@ def _docx_page_count(path: Path) -> int:
     except (KeyError, OSError, zipfile.BadZipFile, ElementTree.ParseError):
         return 1
     for el in root.iter():  # 네임스페이스가 붙으므로 로컬명으로 매칭
-        if el.tag.rsplit("}", 1)[-1] == "Pages" and (el.text or "").strip().isdigit():
-            return int(el.text)
+        if el.tag.rsplit("}", 1)[-1] == "Pages":
+            val = (el.text or "").strip()
+            if val.isdecimal():  # isdecimal: 0~9만(위첨자 등 int() 불가 문자 배제)
+                return int(val)
     return 1
