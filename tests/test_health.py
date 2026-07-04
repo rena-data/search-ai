@@ -27,3 +27,11 @@ def test_request_id_header(client: TestClient) -> None:
     # 클라이언트가 준 ID는 그대로 반향된다(로그 상관관계 유지)
     r2 = client.get("/health", headers={"X-Request-ID": "trace-123"})
     assert r2.headers.get("X-Request-ID") == "trace-123"
+
+
+def test_status_shape_and_cache(client: TestClient) -> None:
+    """/status는 3개 구성요소 상태를 주고, 짧은 TTL 동안 같은 결과를 캐시한다."""
+    r1 = client.get("/status")
+    assert r1.status_code == 200
+    assert set(r1.json()) == {"api", "elasticsearch", "ollama"}
+    assert client.get("/status").json() == r1.json()  # TTL 내 → 캐시 경로

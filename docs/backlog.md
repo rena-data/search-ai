@@ -14,7 +14,7 @@
 | **7 ✅** | 10 | RAG(retrieve → prompt → Ollama → answer) |
 | **8 ✅** | 11 | Streamlit UI(업로드·검색·AI답변·미리보기) |
 | **9 ✅** | 12,13 | Docker Compose 전체(ES+Ollama+API+UI) + 요청 로깅/모니터링 |
-| 10 | 14,15 | 성능개선(bulk/cache/async/parallel OCR) + README 마감 |
+| **10 ✅** | 14,15 | 성능개선(병렬 OCR·상태 캐시; bulk·배치임베딩은 기존 적용) + README 마감 |
 
 ## Sprint 1 티켓
 - **DOXA-1** feat(api): 앱 팩토리 + `/health` 엔드포인트
@@ -70,6 +70,11 @@
 ## Sprint 9 티켓
 - **DOXA-49** feat(infra): docker-compose 전체 스택 통합 — Ollama·Streamlit UI 서비스 + 볼륨(색인 데이터·모델·임베딩 캐시 유지), `docker compose up`으로 올인원 기동
 - **DOXA-50** feat(api): 요청 로깅 미들웨어 — request_id 부여·`X-Request-ID` 헤더·method/path/status/소요시간(ms) 접근 로그(stdlib만)
+
+## Sprint 10 티켓
+- **DOXA-51** perf(parsers): 스캔 PDF 페이지 **병렬 OCR** — fitz 렌더는 순차(스레드 비안전), 느린 OCR만 스레드풀(`ocr_workers`). bulk 색인·배치 임베딩은 이미 적용됨
+- **DOXA-52** perf(api): `/status` 결과 **TTL(5s) 캐시** — 대시보드 폴링 시 ES·Ollama ping 부하 감소
+- **DOXA-53** docs: README 최종 마감(전체 스택 실행·성능·10 스프린트 완료 반영)
 
 ## 로드맵 외 추가 작업 (사용자 요청, ✅ 완료)
 - **DOXA-36** feat(parsers): CSV·Markdown·HWP 파서 추가(총 8종), `~$`/숨김 파일 제외

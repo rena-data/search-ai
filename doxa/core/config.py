@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     # intfloat/multilingual-e5-* 또는 BAAI/bge-m3 로 교체 가능.
     embedding_model: str = "jhgan/ko-sroberta-multitask"
     ocr_lang: str = "kor+eng"  # Tesseract 언어(설치된 것만 사용, 없으면 자동 폴백)
+    ocr_workers: int = 4  # 스캔 PDF 페이지 병렬 OCR 워커 수. 하드웨어에 맞춰 DOXA_OCR_WORKERS로 조정
     docs_dir: str = "data/inbox"  # 폴더 자동 색인 기본 경로(scripts.ingest_folder). 절대경로 지정 가능
 
 

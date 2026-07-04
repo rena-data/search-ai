@@ -76,3 +76,13 @@ def test_unsupported_format_raises(tmp_path):
     f.write_text("hi")
     with pytest.raises(ParserError):
         get_parser(f)
+
+
+def test_parallel_ocr_preserves_page_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    """병렬 OCR이 페이지 인덱스와 텍스트를 정확히 매핑한다(순서 뒤섞여도 유지)."""
+    from doxa.parsers import pdf
+
+    monkeypatch.setattr(pdf, "_ocr_png", lambda png: png.decode())  # PNG 바이트를 그대로 텍스트로
+    jobs = [(0, b"first"), (2, b"third"), (1, b"second")]  # 인덱스가 섞여 들어와도
+    assert dict(pdf._ocr_pages_parallel(jobs)) == {0: "first", 1: "second", 2: "third"}
+    assert pdf._ocr_pages_parallel([]) == []  # 빈 경우
