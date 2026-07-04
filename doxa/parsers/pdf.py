@@ -66,6 +66,6 @@ def _ocr_page(page) -> str:
 
     from doxa.ocr import clean_ocr_text, get_ocr_engine
 
-    pix = page.get_pixmap(dpi=200)  # 200dpi: 인식률과 속도의 무난한 절충
+    pix = page.get_pixmap(dpi=300)  # 300dpi: OCR 인식률 향상(속도와의 절충)
     image = Image.open(io.BytesIO(pix.tobytes("png")))
     return clean_ocr_text(get_ocr_engine().image_to_text(image))

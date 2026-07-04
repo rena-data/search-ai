@@ -10,12 +10,24 @@ from __future__ import annotations
 import logging
 
 import pytesseract
-from PIL import Image
+from PIL import Image, ImageOps
 
 from doxa.core.config import get_settings
 from doxa.core.exceptions import OCRError
 
 logger = logging.getLogger(__name__)
+
+# oem 1(LSTM) · psm 3(자동 페이지 분할) · 낱글자 사이 공백 보존
+_TESS_CONFIG = "--oem 1 --psm 3 -c preserve_interword_spaces=1"
+
+
+def _preprocess(image: Image.Image) -> Image.Image:
+    """OCR 인식률 향상: 흑백 + 대비 스트레치 + 작은 이미지 업스케일(≈300dpi 효과)."""
+    img = ImageOps.autocontrast(image.convert("L"))
+    if img.width < 1600:  # 글자가 작으면 인식률이 급락 → 키운다
+        scale = 2000 / img.width
+        img = img.resize((round(img.width * scale), round(img.height * scale)))
+    return img
 
 
 class TesseractEngine:
@@ -39,6 +51,8 @@ class TesseractEngine:
 
     def image_to_text(self, image: Image.Image) -> str:
         try:
-            return pytesseract.image_to_string(image, lang=self.lang)
+            return pytesseract.image_to_string(
+                _preprocess(image), lang=self.lang, config=_TESS_CONFIG
+            )
         except Exception as exc:
             raise OCRError(f"OCR 실패: {exc}") from exc
