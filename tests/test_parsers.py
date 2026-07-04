@@ -83,3 +83,40 @@ def test_parallel_ocr_preserves_page_order(monkeypatch: pytest.MonkeyPatch) -> N
     jobs = [(0, b"first"), (2, b"third"), (1, b"second")]  # 인덱스가 섞여 들어와도
     assert dict(pdf._ocr_pages_parallel(jobs)) == {0: "first", 1: "second", 2: "third"}
     assert pdf._ocr_pages_parallel([]) == []  # 빈 경우
+
+
+def test_docx_page_count_reads_app_xml(tmp_path):
+    """Word가 저장한 docProps/app.xml의 <Pages>를 읽고, 없으면 1로 폴백한다."""
+    import zipfile
+
+    from doxa.parsers.docx import _docx_page_count
+
+    p = tmp_path / "x.docx"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr(
+            "docProps/app.xml",
+            '<?xml version="1.0"?><Properties '
+            'xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
+            "<Pages>7</Pages></Properties>",
+        )
+    assert _docx_page_count(p) == 7
+    plain = tmp_path / "y.docx"
+    with zipfile.ZipFile(plain, "w") as z:
+        z.writestr("dummy.txt", "x")
+    assert _docx_page_count(plain) == 1
+
+
+def test_docx_extracts_table_cells(tmp_path):
+    """네이티브 DOCX 표의 셀 텍스트가 본문에 함께 추출된다."""
+    from docx import Document
+
+    p = tmp_path / "t.docx"
+    d = Document()
+    d.add_paragraph("문단 내용")
+    tbl = d.add_table(rows=1, cols=2)
+    tbl.rows[0].cells[0].text = "매출"
+    tbl.rows[0].cells[1].text = "1000만원"
+    d.save(str(p))
+    doc = parse_document(p)
+    assert "문단 내용" in doc.text
+    assert "매출" in doc.text and "1000만원" in doc.text

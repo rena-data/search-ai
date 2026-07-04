@@ -42,23 +42,32 @@ class PdfParser(Parser):
         except Exception as exc:  # 손상/암호화 파일 등
             raise ParserError(f"PDF 열기 실패: {path.name}") from exc
 
+        settings = get_settings()
+        batch = max(1, settings.ocr_batch_pages)  # 렌더된 PNG 누적 상한(초대형 스캔본 메모리 보호)
         try:
-            pages: list[str] = []
-            ocr_jobs: list[tuple[int, bytes]] = []  # (페이지 인덱스, 렌더된 PNG)
+            page_count = doc.page_count
+            pages: list[str] = [""] * page_count
+            pending: list[tuple[int, bytes]] = []  # (페이지 인덱스, 렌더된 PNG)
             for i, page in enumerate(doc):
                 text = page.get_text()
                 if not text.strip() or _looks_garbage(text):  # 스캔/깨진 폰트 → OCR 폴백
-                    # 렌더링(fitz)은 여기서 순차로, 느린 OCR은 문서 닫은 뒤 병렬로.
-                    ocr_jobs.append((i, page.get_pixmap(dpi=300).tobytes("png")))
-                    pages.append("")  # 자리 확보 → 아래 OCR 결과로 채움
+                    # 렌더링(fitz)은 순차로, 느린 OCR은 배치 단위 병렬 처리(메모리 상한 유지).
+                    pending.append((i, page.get_pixmap(dpi=300).tobytes("png")))
+                    if len(pending) >= batch:
+                        for j, t in _ocr_pages_parallel(pending):
+                            pages[j] = t
+                        pending = []
                 else:
-                    pages.append(text)
-            page_count = doc.page_count
+                    if settings.extract_tables:  # 네이티브 페이지의 표를 구조 텍스트로 보강
+                        tables = _extract_tables(page)
+                        if tables:
+                            text = f"{text}\n\n{tables}"
+                    pages[i] = text
         finally:
             doc.close()
 
-        for i, text in _ocr_pages_parallel(ocr_jobs):
-            pages[i] = text
+        for j, t in _ocr_pages_parallel(pending):  # 남은 배치(문서 닫은 뒤 OK)
+            pages[j] = t
 
         return ParsedDocument(
             filename=path.name,
@@ -94,3 +103,22 @@ def _ocr_png(png: bytes) -> str:
 
     image = Image.open(io.BytesIO(png))
     return clean_ocr_text(get_ocr_engine().image_to_text(image))
+
+
+def _extract_tables(page) -> str:
+    """네이티브 PDF 페이지의 표를 마크다운으로 추출한다(PyMuPDF find_tables — 무료·기존 의존성).
+
+    스캔 페이지(텍스트 레이어 없음)는 표 검출이 안 돼 자연히 빈 문자열이다. 스캔 문서의
+    표 구조 인식이 필요하면 PaddleOCR(PP-Structure)를 OCR 엔진으로 붙일 수 있다(선택 확장).
+    """
+    try:
+        found = page.find_tables()
+    except Exception:  # 일부 페이지에서 find_tables가 예외 → 표 없음으로 처리
+        return ""
+    out = []
+    for table in found.tables:
+        try:
+            out.append(table.to_markdown())
+        except Exception:
+            continue
+    return "\n\n".join(out)
