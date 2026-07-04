@@ -47,13 +47,13 @@ def ingest_file(path: Path, filename: str) -> dict:
     text = preprocess_pages(doc.pages)
     chunks = build_chunks(filename, chunk_by_window(text))
 
-    delete_document(client, _index(), filename)  # 재업로드 시 기존 청크 항상 먼저 제거
-    if not chunks:
+    if not chunks:  # 빈 파싱(빈 OCR·빈 파일 등)이면 기존 색인을 건드리지 않고 그대로 보존
         return {"filename": filename, "filetype": doc.filetype, "chunk_count": 0}
 
     embedder = get_embedder()
     vectors = embedder.embed([c.text for c in chunks])
     create_index(client, _index(), embedder.dimension)  # 없으면 생성
+    delete_document(client, _index(), filename)  # 새 청크가 준비된 뒤에 기존 청크 교체(빈 결과로 소실 방지)
     n = index_chunks(client, _index(), chunks, vectors, content_hash=content_hash)
     return {"filename": filename, "filetype": doc.filetype, "chunk_count": n}
 

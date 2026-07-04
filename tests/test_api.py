@@ -79,6 +79,36 @@ def test_duplicate_content_is_skipped(client, tmp_path):
     client.delete("/document/orig.docx")
 
 
+def test_empty_reparse_keeps_existing_index(client, tmp_path):
+    """내용이 빈 재업로드가 기존 색인을 지우면 안 된다(빈 파싱 시 데이터 소실 방지)."""
+    good = tmp_path / "keep.txt"
+    good.write_text("한글 매출 보고서 내용입니다", encoding="utf-8")
+    with open(good, "rb") as f:
+        assert client.post("/upload", files={"file": ("keep.txt", f, "text/plain")}).json()["chunk_count"] >= 1
+
+    empty = tmp_path / "empty.txt"
+    empty.write_text("", encoding="utf-8")
+    with open(empty, "rb") as f:  # 같은 이름, 빈 내용
+        assert client.post("/upload", files={"file": ("keep.txt", f, "text/plain")}).json()["chunk_count"] == 0
+    assert client.get("/document/keep.txt").status_code == 200  # 기존 색인 보존
+    client.delete("/document/keep.txt")
+
+
+def test_nfc_nfd_filename_lookup(client, tmp_path):
+    """NFC로 저장돼도 NFD 형태(macOS)로 조회·삭제가 매칭돼야 한다."""
+    import unicodedata
+
+    name_nfc = unicodedata.normalize("NFC", "회의록.txt")
+    name_nfd = unicodedata.normalize("NFD", name_nfc)
+    assert name_nfd != name_nfc  # 한글은 두 형태가 실제로 다름
+    p = tmp_path / "src.txt"
+    p.write_text("회의 일정 내용", encoding="utf-8")
+    with open(p, "rb") as f:
+        client.post("/upload", files={"file": (name_nfc, f, "text/plain")})
+    assert client.get(f"/document/{name_nfd}").status_code == 200  # NFD로 조회해도 매칭
+    client.delete(f"/document/{name_nfc}")
+
+
 def test_upload_unsupported_type_returns_422(client, tmp_path):
     path = tmp_path / "note.xyz"  # .txt는 이제 지원 → 진짜 미지원 확장자로
     path.write_text("hi")

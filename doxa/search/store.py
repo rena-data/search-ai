@@ -6,12 +6,18 @@
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import datetime, timezone
 
 from elasticsearch import Elasticsearch
 from elasticsearch.helpers import bulk
 
 from doxa.models.chunk import Chunk
+
+
+def _nfc(name: str) -> str:
+    """파일명을 NFC로 정규화한다. macOS는 파일명을 NFD로 다뤄 term 쿼리가 안 걸리는 것을 막는다."""
+    return unicodedata.normalize("NFC", name)
 
 
 def index_chunks(
@@ -25,7 +31,7 @@ def index_chunks(
     now = datetime.now(timezone.utc).isoformat()
     actions = []
     for i, ch in enumerate(chunks):
-        source = {"filename": ch.filename, "index": ch.index, "text": ch.text, "indexed_at": now}
+        source = {"filename": _nfc(ch.filename), "index": ch.index, "text": ch.text, "indexed_at": now}
         if content_hash is not None:
             source["content_hash"] = content_hash
         if embeddings is not None:
@@ -49,7 +55,7 @@ def find_duplicate(
         query={
             "bool": {
                 "must": [{"term": {"content_hash": content_hash}}],
-                "must_not": [{"term": {"filename": exclude_filename}}],
+                "must_not": [{"term": {"filename": _nfc(exclude_filename)}}],
             }
         },
     )
@@ -124,7 +130,7 @@ def get_document(client: Elasticsearch, name: str, filename: str, size: int = 10
         return []
     resp = client.search(
         index=name,
-        query={"term": {"filename": filename}},
+        query={"term": {"filename": _nfc(filename)}},
         sort=[{"index": "asc"}],
         size=size,
     )
@@ -177,7 +183,7 @@ def delete_document(client: Elasticsearch, name: str, filename: str) -> int:
     if not client.indices.exists(index=name):  # 없는 인덱스면 refresh가 404 → 첫 업로드 전 가드
         return 0
     resp = client.delete_by_query(
-        index=name, query={"term": {"filename": filename}}, ignore_unavailable=True
+        index=name, query={"term": {"filename": _nfc(filename)}}, ignore_unavailable=True
     )
     client.indices.refresh(index=name)
     return resp.get("deleted", 0)
