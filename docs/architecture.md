@@ -1,7 +1,7 @@
 # DoXA — 시스템 아키텍처
 
 ## 1. 목표
-사내 문서(PDF/Word/PPT/Excel/CSV/HWP/이미지)를 폴더 색인 또는 업로드하면 **파싱 → OCR → 전처리 → 청킹 →
+사내 문서(PDF/Word/PPT/Excel/CSV/HWP/Jupyter/TXT/이미지)를 폴더 색인 또는 업로드하면 **파싱 → OCR → 전처리 → 청킹 →
 임베딩 → 색인**을 거쳐 검색 가능한 상태로 만들고, 질의에 대해 **검색 + LLM(RAG)**으로
 근거 있는 답변을 제공한다.
 
@@ -18,7 +18,7 @@
 │ delivery   doxa/api        FastAPI 라우터 · 미들웨어 · 예외핸들러  │
 │ contract   doxa/schemas    Pydantic DTO (요청/응답 계약)          │
 │ use-case   doxa/services   오케스트레이션 (ingest·search)         │  ✅ Sprint 6
-│ adapter    doxa/parsers    포맷별 파서 8종 (ABC + 구현)           │  ✅ Sprint 2·확장
+│ adapter    doxa/parsers    포맷별 파서 10종 (ABC + 구현)          │  ✅ Sprint 2·확장
 │            doxa/ocr        OCR 엔진 (Tesseract, concrete)         │  ✅ Sprint 3
 │            doxa/embedding  임베딩 (ko-sroberta, 로컬)              │  ✅ Sprint 5
 │            doxa/search     Elasticsearch 색인/검색                │  ✅ Sprint 5

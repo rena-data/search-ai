@@ -1,12 +1,12 @@
 # 🔎 DoXA — Enterprise AI Search
 
-사내 문서(PDF · Word · PPT · Excel · CSV · Markdown · HWP · 이미지)를 **폴더 색인 또는 업로드**하면
+사내 문서(PDF · Word · PPT · Excel · CSV · Markdown · HWP · Jupyter · TXT · 이미지)를 **폴더 색인 또는 업로드**하면
 **OCR · 파싱 · 임베딩**을 거쳐 **검색 + AI(RAG) 답변**을 제공하는 엔터프라이즈 문서 검색 시스템.
 
 > 📌 개인 학습/포트폴리오 프로젝트 · **전 구간 로컬/무료(비용 0)** · 온프레미스(데이터 외부 유출 0) 지향.
 
-**주요 기능:** 8개 포맷 파서 · 스캔 OCR(한글) · 하이브리드(키워드+의미) 검색 · RAG 챗봇 ·
-폴더 자동 색인(증분·삭제 동기화) · 대시보드 · 로그인
+**주요 기능:** 10개 포맷 파서(Jupyter·TXT 포함) · 스캔 OCR(한글, 전처리 개선) · 하이브리드(키워드+의미) 검색 ·
+RAG 챗봇(내용 답변 + 파일 개수/목록 질의) · 폴더 자동 색인(증분·삭제 동기화) · 대시보드 · 로그인 · 문서 삭제/복구
 
 ---
 
@@ -74,7 +74,7 @@ flowchart LR
 | **1** | 1 | 기획 · 아키텍처 · 스택 · 스캐폴드(/health) | ✅ 완료 |
 | **2** | 2·3 | 샘플 생성기 + Parser 4종(PDF/DOCX/PPTX/XLSX) + 메타데이터 | ✅ 완료 |
 | **3** | 4 | OCR(Tesseract·이미지/스캔PDF·후처리) | ✅ 완료 |
-| **4** | 5·6 | 텍스트 전처리 + Chunking(문단·슬라이딩 윈도우) | ✅ 완료 |
+| **4** | 5·6 | 텍스트 전처리 + Chunking(슬라이딩 윈도우, 문자 기준) | ✅ 완료 |
 | **5** | 7·8 | Embedding(ko-sroberta) + Elasticsearch(BM25·하이브리드) | ✅ 완료 |
 | **6** | 9 | FastAPI 통합(upload/search/document/delete) | ✅ 완료 |
 | **7** | 10 | RAG(retrieve → prompt → Ollama → answer) | ✅ 완료 |
@@ -82,7 +82,8 @@ flowchart LR
 | 9 | 12·13 | Docker Compose 전체 + 로깅/모니터링 | ⬜ 예정 |
 | 10 | 14·15 | 성능 개선 + README 마감 | ⬜ 예정 |
 
-> 그 외(로드맵 확장): CSV/Markdown/HWP 파서 · 폴더 자동 색인 · 검색 하이라이트 · 대시보드 · 로그인 · 문서 관리 UI
+> 그 외(로드맵 확장): CSV/MD/HWP/**Jupyter/TXT** 파서 · **OCR 전처리 개선** · 폴더 자동 색인 · 검색 하이라이트/발췌 ·
+> 대시보드 · 로그인 · 문서 삭제/**복구** · **파일 개수 질의 챗봇**
 > 상세 백로그: [docs/backlog.md](docs/backlog.md)
 
 ---
@@ -144,8 +145,8 @@ python -m scripts.ingest_folder /path/to/문서폴더 --recursive
 python -m scripts.ingest_folder /경로A /경로B --recursive   # 여러 폴더 동시(콤마로 .env에도 가능)
 #  경로 생략 시 DOXA_DOCS_DIR(기본 data/inbox) 사용
 
-# 검색 전용 UI (업로드 탭 숨김)
-DOXA_UPLOAD_ENABLED=false streamlit run ui/streamlit_app.py
+# 업로드 탭 켜기 (기본은 숨김 — 폴더 색인이 기본 방식이라)
+DOXA_UPLOAD_ENABLED=true streamlit run ui/streamlit_app.py
 ```
 - 안 바뀐 파일은 **건너뛰고**, 폴더에서 사라진 파일은 색인에서도 **제거**(동기화)합니다.
 - 문서 식별자는 폴더 기준 상대경로라 하위 폴더 파일도 구분됩니다.
@@ -158,10 +159,10 @@ doxa/            # 애플리케이션 패키지
   core/          # 설정 · 로깅 · 예외 (cross-cutting)
   schemas/       # Pydantic 경계 계약
   models/        # 핵심 모델/엔티티 (ParsedDocument)
-  parsers/       # 포맷별 파서 8종(PDF/DOCX/PPTX/XLSX/CSV/MD/HWP/이미지) + 레지스트리
+  parsers/       # 포맷별 파서 10종(PDF/DOCX/PPTX/XLSX/CSV/MD/HWP/IPYNB/TXT/이미지) + 레지스트리
   ocr/           # OCR 엔진(Tesseract) + 후처리
   preprocess.py  # 텍스트 정리(특수문자·공백·머리글/바닥글·중복·문단)
-  chunking.py    # 청킹(문단 기준·슬라이딩 윈도우)
+  chunking.py    # 청킹(슬라이딩 윈도우, 문자 기준·overlap)
   embedding.py   # 임베딩(ko-sroberta, 로컬)
   llm.py         # 로컬 LLM(Ollama) 호출
   search/        # Elasticsearch 색인·BM25·하이브리드 검색

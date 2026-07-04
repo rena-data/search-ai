@@ -8,7 +8,7 @@
 | **1 ✅** | 1 | 기획·아키텍처·스택·폴더구조·Git·러너블 스캐폴드(/health) |
 | **2 ✅** | 2,3 | 샘플 생성기 + Parser(PDF/DOCX/PPTX/XLSX) + 메타데이터 |
 | **3 ✅** | 4 | OCR(Tesseract 추상화·이미지/스캔PDF 폴백·후처리) |
-| **4 ✅** | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(문단·슬라이딩) |
+| **4 ✅** | 5,6 | 전처리(특수문자/공백/헤더푸터/중복/문단) + Chunking(슬라이딩 윈도우, 문자 기준) |
 | **5 ✅** | 7,8 | Embedding(ko-sroberta) + Elasticsearch(매핑·bulk·BM25·하이브리드) |
 | **6 ✅** | 9 | FastAPI 통합(POST /upload, GET /search, GET/DELETE /document) |
 | **7 ✅** | 10 | RAG(retrieve → prompt → Ollama → answer) |
@@ -39,7 +39,7 @@
 ## Sprint 4 티켓
 - **DOXA-15** feat(preprocess): 특수문자·공백·연속중복 정리, 문단 분리
 - **DOXA-16** feat(preprocess): 반복 머리글/바닥글 제거(페이지 빈도 기반)
-- **DOXA-17** feat(chunking): 문단 기준 + 슬라이딩 윈도우(overlap)
+- **DOXA-17** feat(chunking): 슬라이딩 윈도우(overlap, 문자 기준)
 - **DOXA-18** test: 전처리·청킹
 
 ## Sprint 5 티켓
@@ -75,6 +75,10 @@
 - **DOXA-40** feat(ui): 로그인(hmac)·로그아웃, 검색 방식 버튼·키워드 하이라이트, 카카오톡식 챗봇(시각·날짜·미저장 안내)
 - **DOXA-41** feat(search): 한글 형태소(nori)로 BM25·키워드 추출 정확도 개선, 채팅 형식 LLM(유출 방지)
 - **DOXA-42** fix: 시니어 리뷰 13건(인덱스 가드·404 봉투·chunk_count 통일·slash 경로·OCR concrete·API 노출 등)
+- **DOXA-43** feat(parsers): Jupyter(.ipynb)·TXT 파서 추가(총 10종), `.ipynb_checkpoints` 등 숨김 폴더 경로 제외
+- **DOXA-44** feat(rag): 파일 개수/목록 메타질의(확장자·파일명 키워드, 부정어 '말고'·'X에~' 내용질의 구분, 대화 필러 제거)
+- **DOXA-45** feat(ocr): 이미지 전처리(흑백·대비·업스케일)+PDF 300dpi+psm/공백보존, 낱글자 붙이기 → 스캔·이미지 인식률 개선
+- **DOXA-46** feat(ui): 대시보드 도넛(형식 그룹핑)·누적추이(이산 x축), 검색 발췌(라인기반)+문서 미리보기 연결, 문서 삭제/복구(팝업)
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약
