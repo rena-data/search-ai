@@ -541,8 +541,9 @@ elif st.session_state.page == "do":
         st.error(f"{r.status_code}: {r.text}")
     else:
         docs = sorted(
-            r.json()["documents"], key=lambda d: unicodedata.normalize("NFC", d["filename"])
-        )  # 한글(NFC) 오름차순
+            r.json()["documents"],
+            key=lambda d: unicodedata.normalize("NFC", d["filename"]).lower(),
+        )  # 대소문자 무시(ABC) + 한글(NFC) 가나다 오름차순
         if not docs:
             st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
         else:
