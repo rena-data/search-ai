@@ -29,7 +29,7 @@ jobs:
           pip install -r requirements-dev.txt ruff
 
       - name: Lint (ruff)
-        run: ruff check doxa scripts tests
+        run: ruff check doxa scripts tests ui
 
       # OCR 테스트용 Tesseract(+한글팩). ES/Ollama 통합 테스트는 픽스처가 자동 skip.
       - name: Install Tesseract (OCR)

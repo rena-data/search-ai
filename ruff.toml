@@ -4,3 +4,7 @@ line-length = 120
 [lint]
 # pycodestyle(E/W) + pyflakes(F: 미사용/미정의) + import 정렬(I)
 select = ["E", "F", "W", "I"]
+
+[lint.per-file-ignores]
+# Streamlit UI는 CSS/HTML을 한 줄 문자열로 두는 게 가독성에 나아 줄길이(E501)만 예외
+"ui/*" = ["E501"]

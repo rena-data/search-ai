@@ -108,7 +108,19 @@ st.markdown(
     ::-webkit-scrollbar-track{ background:rgba(130,130,130,.12); }
     /* 문서 목록·미리보기: 내용 적어도 트랙 예약(처음부터 보임) */
     .st-key-doclist [data-testid="stVerticalBlock"], .st-key-docpreview [data-testid="stVerticalBlock"]{ min-height:100%; }
-    @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
+    /* 시스템 상태 칩 (정상=초록 solid, 문제=빨강 깜빡) */
+    .doxa-status{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:2px 0 20px; }
+    .doxa-status .lbl{ font-size:12.5px; opacity:.6; margin-right:2px; font-weight:600; }
+    .doxa-chip{ display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:999px;
+        border:1px solid rgba(128,128,128,.22); background:rgba(128,128,128,.06);
+        font-size:12.5px; font-weight:600; letter-spacing:.1px; }
+    .doxa-chip .d{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+    .doxa-chip.ok .d{ background:#25c366; box-shadow:0 0 0 3px rgba(37,195,102,.16); }
+    .doxa-chip.down{ border-color:rgba(231,76,60,.45); background:rgba(231,76,60,.08); color:#e0503f; }
+    .doxa-chip.down .d{ background:#e74c3c; animation:doxa-blink 1s ease-in-out infinite; }
+    @keyframes doxa-blink{ 0%,100%{ opacity:1; box-shadow:0 0 0 0 rgba(231,76,60,.55); }
+        50%{ opacity:.3; box-shadow:0 0 0 5px rgba(231,76,60,0); } }
+    @media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important; } }
     </style>
     """,
     unsafe_allow_html=True,
@@ -222,11 +234,16 @@ def _render_dashboard() -> None:
         s = requests.get(f"{API}/status", timeout=5).json()
     except Exception:  # noqa: BLE001
         s = {"api": False, "elasticsearch": False, "ollama": False}
-    st.caption(
-        "시스템 상태 — "
-        f"{'🟢' if s.get('api') else '🔴'} API · "
-        f"{'🟢' if s.get('elasticsearch') else '🔴'} Elasticsearch · "
-        f"{'🟢' if s.get('ollama') else '🔴'} Ollama(AI)"
+    def _chip(label: str, ok: bool) -> str:  # 정상=ok(초록), 문제=down(빨강 깜빡)
+        return f'<span class="doxa-chip {"ok" if ok else "down"}"><span class="d"></span>{label}</span>'
+
+    st.markdown(
+        '<div class="doxa-status"><span class="lbl">시스템 상태</span>'
+        + _chip("API", bool(s.get("api")))
+        + _chip("Elasticsearch", bool(s.get("elasticsearch")))
+        + _chip("Ollama AI", bool(s.get("ollama")))
+        + "</div>",
+        unsafe_allow_html=True,
     )
 
     try:
