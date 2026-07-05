@@ -1,0 +1,6 @@
+# Ruff 설정 (로컬·CI 동일 규칙).
+line-length = 120
+
+[lint]
+# pycodestyle(E/W) + pyflakes(F: 미사용/미정의) + import 정렬(I)
+select = ["E", "F", "W", "I"]

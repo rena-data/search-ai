@@ -1,5 +1,9 @@
 # 🔎 DoXA — Enterprise AI Search
 
+[![CI](https://github.com/rena-data/search-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/rena-data/search-ai/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/)
+
 사내 문서(PDF · Word · PPT · Excel · CSV · Markdown · HWP · Jupyter · TXT · 이미지)를 **폴더 색인 또는 업로드**하면
 **OCR · 파싱 · 임베딩**을 거쳐 **검색 + AI(RAG) 답변**을 제공하는 엔터프라이즈 문서 검색 시스템.
 
@@ -7,6 +11,13 @@
 
 **주요 기능:** 10개 포맷 파서(Jupyter·TXT 포함) · 스캔 OCR(한글, 전처리 개선) · 하이브리드(키워드+의미) 검색 ·
 RAG 챗봇(내용 답변 + 파일 개수/목록 질의) · 폴더 자동 색인(증분·삭제 동기화·**내용 중복 방지**) · 대시보드 · 로그인 · 문서 삭제/복구
+
+## 🖼️ 화면
+| 대시보드 | 문서 목록 · 미리보기 | AI 답변(RAG) |
+|:---:|:---:|:---:|
+| ![대시보드](docs/screenshots/dashboard.png) | ![문서 목록](docs/screenshots/documents.png) | ![RAG 답변](docs/screenshots/chat.png) |
+
+> 파일명 등 개인정보는 마스킹한 실제 실행 화면입니다.
 
 ---
 
