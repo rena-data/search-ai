@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import shutil
+
+import pytest
 from PIL import Image
 
 from doxa.ocr import clean_ocr_text, get_ocr_engine
 from doxa.parsers.registry import parse_document
 from scripts.generate_samples import make_image, make_scanned_pdf
+
+# Tesseract 바이너리가 없으면 OCR 실행 테스트는 스킵(ES/Ollama/ST와 동일한 선택적 시스템 의존성 패턴).
+requires_tesseract = pytest.mark.skipif(
+    shutil.which("tesseract") is None, reason="Tesseract 미설치"
+)
 
 
 def test_clean_ocr_text_collapses_whitespace():
@@ -21,12 +29,14 @@ def test_clean_ocr_text_collapses_spaced_hangul():
     assert clean_ocr_text("실습 안내 가이드") == "실습 안내 가이드"
 
 
+@requires_tesseract
 def test_engine_reads_image_text(tmp_path):
     path = make_image(tmp_path / "s.png", "OCR TEST 2024")
     text = get_ocr_engine().image_to_text(Image.open(path))
     assert "OCR" in text.upper()
 
 
+@requires_tesseract
 def test_image_parser_via_registry(tmp_path):
     doc = parse_document(make_image(tmp_path / "s.png", "HELLO OCR"))
     assert doc.filetype == "image"
@@ -34,6 +44,7 @@ def test_image_parser_via_registry(tmp_path):
     assert "OCR" in doc.text.upper()
 
 
+@requires_tesseract
 def test_scanned_pdf_falls_back_to_ocr(tmp_path):
     # 텍스트 레이어 없는 PDF → PdfParser 가 자동으로 OCR 폴백
     doc = parse_document(make_scanned_pdf(tmp_path / "scan.pdf", "SCANNED OCR 2024"))

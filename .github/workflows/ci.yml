@@ -31,6 +31,9 @@ jobs:
       - name: Lint (ruff)
         run: ruff check doxa scripts tests
 
-      # Elasticsearch/Ollama가 필요한 통합 테스트는 픽스처가 자동 skip.
+      # OCR 테스트용 Tesseract(+한글팩). ES/Ollama 통합 테스트는 픽스처가 자동 skip.
+      - name: Install Tesseract (OCR)
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-kor
+
       - name: Test (pytest)
         run: pytest -q
