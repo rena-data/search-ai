@@ -48,3 +48,16 @@ def test_rerank_reorders_by_cross_encoder_score(monkeypatch):
     assert [h["text"] for h in out] == ["b", "c"]
     assert [h["score"] for h in out] == [0.9, 0.5]  # 옛 BM25 점수 대신 재랭킹 점수로 갱신(순서와 일치)
     assert rr.rerank("q", [{"text": "x"}], top_k=5) == [{"text": "x"}]  # 후보 1개 → 그대로
+
+
+def test_rerank_falls_back_on_error(monkeypatch):
+    """재랭커 로드/추론 실패 시 원래 상위 결과로 폴백한다(검색이 죽지 않음)."""
+    from doxa import rerank as rr
+
+    class _Boom:
+        def predict(self, pairs):
+            raise RuntimeError("model unavailable")
+
+    monkeypatch.setattr(rr, "get_reranker", lambda: _Boom())
+    hits = [{"text": "a"}, {"text": "b"}, {"text": "c"}]
+    assert rr.rerank("q", hits, top_k=2) == hits[:2]  # 폴백: 원래 순서 상위 2개

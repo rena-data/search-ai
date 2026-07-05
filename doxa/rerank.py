@@ -7,10 +7,13 @@ cross-encoder는 질문과 각 청크를 **함께** 넣어 재채점하므로 �
 
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 from typing import Any
 
 from doxa.core.config import get_settings
+
+logger = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=1)
@@ -29,6 +32,10 @@ def rerank(query: str, hits: list[dict[str, Any]], top_k: int) -> list[dict[str,
     """
     if len(hits) <= 1:
         return hits[:top_k]
-    scores = get_reranker().predict([(query, h.get("text", "")) for h in hits])
+    try:
+        scores = get_reranker().predict([(query, h.get("text", "")) for h in hits])
+    except Exception:  # 모델 다운로드 실패·추론 오류 등 → 재랭킹 스킵(원래 상위 결과 유지)
+        logger.warning("재랭킹 실패 → 원래 순서로 폴백", exc_info=True)
+        return hits[:top_k]
     order = sorted(range(len(hits)), key=lambda i: float(scores[i]), reverse=True)
     return [{**hits[i], "score": float(scores[i])} for i in order[:top_k]]

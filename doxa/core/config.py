@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     rerank_enabled: bool = True
     rerank_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"  # 다국어(한글 포함) MiniLM 재랭커
     rerank_candidates: int = 20  # 재랭킹 전 뽑을 후보 수(이 중 size개로 재정렬)
+    max_upload_mb: int = 50  # /upload 파일 크기 상한(MB). 초과 시 413 — OCR 등 무거운 처리 전에 거절
     docs_dir: str = "data/inbox"  # 폴더 자동 색인 기본 경로(scripts.ingest_folder). 절대경로 지정 가능
 
 

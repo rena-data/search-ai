@@ -35,3 +35,18 @@ def test_status_shape_and_cache(client: TestClient) -> None:
     assert r1.status_code == 200
     assert set(r1.json()) == {"api", "elasticsearch", "ollama"}
     assert client.get("/status").json() == r1.json()  # TTL 내 → 캐시 경로
+
+
+def test_upload_rejects_oversized_file(client: TestClient, monkeypatch, tmp_path) -> None:
+    """설정 상한을 넘는 업로드는 무거운 처리(OCR·파싱) 전에 413으로 거절한다."""
+    import doxa.api.routes.documents as docs_route
+
+    class _S:
+        max_upload_mb = 0  # 비어있지 않은 파일이면 무조건 초과
+
+    monkeypatch.setattr(docs_route, "get_settings", lambda: _S)
+    p = tmp_path / "big.txt"
+    p.write_text("x" * 100, encoding="utf-8")
+    with open(p, "rb") as f:
+        r = client.post("/upload", files={"file": ("big.txt", f, "text/plain")})
+    assert r.status_code == 413
