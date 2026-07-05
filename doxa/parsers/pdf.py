@@ -10,6 +10,7 @@ fitz 렌더링은 스레드 안전하지 않으므로 **렌더는 순차로 이�
 
 from __future__ import annotations
 
+import logging
 from collections import Counter
 from pathlib import Path
 
@@ -19,6 +20,8 @@ from doxa.core.config import get_settings
 from doxa.core.exceptions import ParserError
 from doxa.models.document import ParsedDocument
 from doxa.parsers.base import Parser
+
+logger = logging.getLogger(__name__)
 
 
 def _looks_garbage(text: str) -> bool:
@@ -49,18 +52,21 @@ class PdfParser(Parser):
             pages: list[str] = [""] * page_count
             pending: list[tuple[int, bytes]] = []  # (페이지 인덱스, 렌더된 PNG)
             for i, page in enumerate(doc):
-                text = page.get_text()
-                if not text.strip() or _looks_garbage(text):  # 스캔/깨진 폰트 → OCR 폴백
-                    # 렌더링(fitz)은 순차로, 느린 OCR은 배치 단위 병렬 처리(메모리 상한 유지).
-                    pending.append((i, page.get_pixmap(dpi=300).tobytes("png")))
-                    if len(pending) >= batch:
-                        for j, t in _ocr_pages_parallel(pending):
-                            pages[j] = t
-                        pending = []
-                else:
-                    # get_text()는 표 셀 텍스트도 이미 포함하므로 find_tables 마크다운을 덧붙이면
-                    # 같은 내용이 이중 색인돼 BM25 가중을 왜곡한다 → 네이티브 텍스트만 사용.
-                    pages[i] = text
+                try:
+                    text = page.get_text()
+                    if not text.strip() or _looks_garbage(text):  # 스캔/깨진 폰트 → OCR 폴백
+                        # 렌더링(fitz)은 순차로, 느린 OCR은 배치 단위 병렬 처리(메모리 상한 유지).
+                        pending.append((i, page.get_pixmap(dpi=300).tobytes("png")))
+                        if len(pending) >= batch:
+                            for j, t in _ocr_pages_parallel(pending):
+                                pages[j] = t
+                            pending = []
+                    else:
+                        # get_text()는 표 셀 텍스트도 이미 포함하므로 find_tables 마크다운을 덧붙이면
+                        # 같은 내용이 이중 색인돼 BM25 가중을 왜곡한다 → 네이티브 텍스트만 사용.
+                        pages[i] = text
+                except Exception:  # 한 페이지 렌더/추출 실패가 전체 색인을 막지 않도록 격리
+                    logger.warning("PDF 페이지 %d 처리 실패 → 건너뜀", i, exc_info=True)
         finally:
             doc.close()
 
@@ -86,9 +92,16 @@ def _ocr_pages_parallel(jobs: list[tuple[int, bytes]]) -> list[tuple[int, str]]:
         return []
     from concurrent.futures import ThreadPoolExecutor
 
+    def _one(job: tuple[int, bytes]) -> tuple[int, str]:
+        try:
+            return (job[0], _ocr_png(job[1]))
+        except Exception:  # 한 페이지 OCR 실패 → 빈 텍스트(전체 중단 방지)
+            logger.warning("페이지 OCR 실패 → 건너뜀", exc_info=True)
+            return (job[0], "")
+
     workers = min(len(jobs), max(1, get_settings().ocr_workers))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        return list(pool.map(lambda job: (job[0], _ocr_png(job[1])), jobs))
+        return list(pool.map(_one, jobs))
 
 
 def _ocr_png(png: bytes) -> str:

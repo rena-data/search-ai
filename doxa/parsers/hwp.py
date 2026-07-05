@@ -17,6 +17,8 @@ from doxa.core.exceptions import ParserError
 from doxa.models.document import ParsedDocument
 from doxa.parsers.base import Parser
 
+_MAX_HWP_SECTION = 64 * 1024 * 1024  # 섹션 압축 해제 상한(압축 폭탄 방지)
+
 _PARA_TEXT = 0x43  # HWPTAG_PARA_TEXT
 _EXT_CTRL = {1, 2, 3, 4, 5, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23}  # 8-단위 확장 제어문자
 
@@ -73,7 +75,8 @@ class HwpParser(Parser):
             for entry in sections:
                 data = ole.openstream(entry).read()
                 if compressed:
-                    data = zlib.decompress(data, -15)  # raw deflate
+                    # 상한 있는 압축 해제(압축 폭탄 방지) — 초과분은 버림
+                    data = zlib.decompressobj(-15).decompress(data, _MAX_HWP_SECTION)
                 pages.append(_section_text(data))
         except Exception as exc:
             raise ParserError(f"HWP 파싱 실패: {path.name}") from exc

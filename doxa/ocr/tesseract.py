@@ -21,12 +21,17 @@ logger = logging.getLogger(__name__)
 _TESS_CONFIG = "--oem 1 --psm 3 -c preserve_interword_spaces=1"
 
 
+_MAX_OCR_PX = 40_000_000  # 업스케일 결과 총 픽셀 상한 — 길쭉한 이미지 폭탄이 수 GB로 부풀어 OOM 나는 것 방지
+
+
 def _preprocess(image: Image.Image) -> Image.Image:
     """OCR 인식률 향상: 흑백 + 대비 스트레치 + 작은 이미지 업스케일(≈300dpi 효과)."""
     img = ImageOps.autocontrast(image.convert("L"))
     if img.width < 1600:  # 글자가 작으면 인식률이 급락 → 키운다
-        scale = 2000 / img.width
-        img = img.resize((round(img.width * scale), round(img.height * scale)))
+        # 폭을 2000까지 키우되, 총 픽셀이 상한을 넘지 않게 스케일을 제한
+        scale = min(2000 / img.width, (_MAX_OCR_PX / (img.width * img.height)) ** 0.5)
+        if scale > 1:
+            img = img.resize((round(img.width * scale), round(img.height * scale)))
     return img
 
 
