@@ -45,9 +45,10 @@ flowchart TD
     end
 
     subgraph Query [질의/RAG]
-      API --> R[Top-K Retrieval · BM25+Vector]
+      API --> R[후보 Retrieval · BM25+Vector RRF]
       ES --> R
-      R --> PR[Prompt 생성]
+      R --> RR[Cross-encoder 재랭킹]
+      RR --> PR[Prompt 생성]
       PR --> LLM[LLM · Ollama]
       LLM --> A[AI Answer]
     end

@@ -34,6 +34,11 @@ def _index() -> str:
     return get_settings().es_index
 
 
+def _ext(filename: str) -> str:
+    """파일명 확장자(소문자). 없으면 unknown."""
+    return filename.rsplit(".", 1)[-1].lower() if "." in filename else "unknown"
+
+
 def ingest_file(path: Path, filename: str) -> dict:
     """파일 하나를 파싱→전처리→청킹→임베딩→색인한다. 요약(dict) 반환."""
     content_hash = hashlib.md5(path.read_bytes()).hexdigest()
@@ -41,7 +46,7 @@ def ingest_file(path: Path, filename: str) -> dict:
     dup = find_duplicate(client, _index(), content_hash, filename)  # 같은 내용, 다른 파일명
     if dup:  # 내용이 완전히 같은 문서가 이미 있음 → 이 파일의 기존 청크만 정리하고 색인 안 함
         delete_document(client, _index(), filename)
-        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "unknown"
+        ext = _ext(filename)
         return {"filename": filename, "filetype": ext, "chunk_count": 0, "duplicate_of": dup}
 
     doc = parse_document(path)  # 지원 안 하는 형식이면 ParserError → 422
@@ -124,7 +129,7 @@ def remove_document(filename: str) -> int:
 
 def restore_document(filename: str, texts: list[str]) -> dict:
     """삭제 취소(복구) — 보관해 둔 청크 텍스트를 다시 임베딩·색인한다."""
-    filetype = filename.rsplit(".", 1)[-1].lower() if "." in filename else "unknown"
+    filetype = _ext(filename)
     chunks = build_chunks(filename, texts)
     if not chunks:
         return {"filename": filename, "filetype": filetype, "chunk_count": 0}

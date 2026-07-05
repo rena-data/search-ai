@@ -9,6 +9,7 @@ class UploadResponse(BaseModel):
     filename: str
     filetype: str
     chunk_count: int
+    duplicate_of: str | None = None  # 내용이 같은 문서가 이미 있어 스킵된 경우 그 원본 파일명
 
 
 class SearchHit(BaseModel):

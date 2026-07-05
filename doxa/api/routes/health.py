@@ -39,7 +39,8 @@ def root() -> dict[str, str]:
 
 _STATUS_TTL = 5.0  # 초. 대시보드가 상태를 자주 폴링해도 ES·Ollama ping을 이 간격으로만 실제 수행
 # ponytail: 프로세스 로컬 캐시(단일 uvicorn 워커 기준). 다중 워커면 워커별로 캐시됨(문제 없음).
-_status_cache: dict[str, object] = {"at": float("-inf"), "val": None}
+_status_at = float("-inf")
+_status_val: dict[str, bool] | None = None
 
 
 @router.get("/status", summary="구성요소 연결 상태")
@@ -48,10 +49,10 @@ def status() -> dict[str, bool]:
 
     폴링 부하를 줄이려 결과를 짧게(TTL) 캐시한다 — 매 요청마다 ES/Ollama를 ping 하지 않는다.
     """
+    global _status_at, _status_val
     now = time.monotonic()
-    cached = _status_cache["val"]
-    if cached is not None and now - float(_status_cache["at"]) < _STATUS_TTL:  # type: ignore[arg-type]
-        return cached  # type: ignore[return-value]
+    if _status_val is not None and now - _status_at < _STATUS_TTL:
+        return _status_val
 
     es = False
     try:
@@ -65,5 +66,5 @@ def status() -> dict[str, bool]:
     except Exception:
         pass
     val = {"api": True, "elasticsearch": es, "ollama": ollama}
-    _status_cache["at"], _status_cache["val"] = now, val
+    _status_at, _status_val = now, val
     return val

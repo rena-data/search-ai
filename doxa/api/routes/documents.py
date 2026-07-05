@@ -59,10 +59,7 @@ def upload(file: UploadFile = File(..., description="색인할 문서 파일 하
     """
     filename = file.filename or "unknown"
     max_mb = get_settings().max_upload_mb
-    file.file.seek(0, 2)  # 끝으로 이동해 크기 확인 후 되감기
-    size = file.file.tell()
-    file.file.seek(0)
-    if size > max_mb * 1024 * 1024:  # OCR·파싱 등 무거운 처리 전에 거절(OOM 방지)
+    if (file.size or 0) > max_mb * 1024 * 1024:  # Starlette가 집계한 크기로 무거운 처리 전에 거절(OOM 방지)
         raise HTTPException(status_code=413, detail=f"파일이 너무 큽니다(최대 {max_mb}MB).")
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=Path(filename).suffix)
     tmp_path = Path(tmp.name)  # 즉시 확보 → copy 실패해도 finally에서 정리됨

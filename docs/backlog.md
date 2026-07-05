@@ -93,9 +93,15 @@
 
 ## 선택 확장 2차 (사용자 요청, ✅ 완료)
 - **DOXA-54** feat(search): **cross-encoder 재랭킹** — 후보를 넉넉히(rerank_candidates) 뽑아 (질문, 청크)를 재채점해 상위 정밀도↑. sentence-transformers 재사용(신규 의존성 0), 최초 사용 시 lazy 로드. `/search`·`/ask` 공통 적용
-- **DOXA-55** feat(parsers): **네이티브 표 추출** — PDF는 PyMuPDF `find_tables`, DOCX는 python-docx `tables` → 구조 텍스트로 색인(무료·기존 의존성). 스캔 문서 표는 PaddleOCR(PP-Structure) 선택 확장
+- **DOXA-55** feat(parsers): **DOCX 표 셀 색인** — python-docx `tables`로 표 셀을 본문에 함께 색인(문단은 셀을 제외하므로 새 내용). PDF는 `get_text`가 이미 표 셀 텍스트를 인라인으로 포함해 별도 추출 불필요. 스캔 문서 표 구조 인식은 PaddleOCR(PP-Structure) 선택 확장
 - **DOXA-56** perf(parsers): 스캔 PDF **배치 렌더 OCR** — `ocr_batch_pages` 단위로 렌더→OCR→비움(초대형 스캔본 PNG 누적 메모리 상한)
 - **DOXA-57** feat(parsers): **DOCX 페이지 수 정확화** — `docProps/app.xml`의 `<Pages>` 사용(Word 저장 문서), 없으면 1 폴백
+
+## 견고화·품질 (사용자 요청, ✅ 완료)
+- **DOXA-58** ci/docs: GitHub Actions CI(ruff + pytest, Tesseract·한글팩 설치, HF 모델 캐시) + `ruff.toml`(E/F/W/I·120) + MIT LICENSE + README 배지·마스킹 화면 3장
+- **DOXA-59** feat(robustness): 재랭커 실패 시 원래 상위 결과로 폴백(검색이 죽지 않게) + 업로드 크기 상한(413, 무거운 처리 전 거절)
+- **DOXA-60** fix(security): 디컴프레션/픽셀 폭탄 방어 — OCR 업스케일 총 픽셀 상한, HWP zlib 상한, PDF 페이지별 OCR 격리(한 페이지 실패가 전체 색인을 막지 않게)
+- **DOXA-61** fix: 코드리뷰 후속 — 재랭킹 점수 갱신·표 이중색인 제거·NFC 파일명·업로드 소실 방지 등(멀티에이전트 리뷰 3회 반영)
 
 ## Definition of Done (매 Sprint 공통)
 - [ ] 타입 힌트 + Pydantic 경계 계약
