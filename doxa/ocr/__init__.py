@@ -7,7 +7,11 @@ YAGNI 원칙). PaddleOCR 등 두 번째 백엔드가 실제로 필요해지면 �
 from functools import lru_cache
 
 from doxa.ocr.postprocess import clean_ocr_text
-from doxa.ocr.tesseract import TesseractEngine
+from doxa.ocr.tesseract import (
+    TesseractEngine,
+    extract_text_with_layout,
+    reconstruct_layout_from_data,
+)
 
 
 @lru_cache
@@ -16,4 +20,10 @@ def get_ocr_engine() -> TesseractEngine:
     return TesseractEngine()
 
 
-__all__ = ["TesseractEngine", "clean_ocr_text", "get_ocr_engine"]
+__all__ = [
+    "TesseractEngine",
+    "clean_ocr_text",
+    "extract_text_with_layout",
+    "get_ocr_engine",
+    "reconstruct_layout_from_data",
+]

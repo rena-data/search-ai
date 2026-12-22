@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     ocr_lang: str = "kor+eng"  # Tesseract 언어(설치된 것만 사용, 없으면 자동 폴백)
     ocr_workers: int = 4  # 스캔 PDF 페이지 병렬 OCR 워커 수. 하드웨어에 맞춰 DOXA_OCR_WORKERS로 조정
     ocr_batch_pages: int = 16  # 스캔 PDF 렌더 배치 크기(메모리 상한 — 초대형 스캔본에서 PNG 누적 방지)
+    ocr_preserve_layout: bool = False  # OCR 시 표/다단 컬럼 간격을 탭(\t)으로 보존(DOXA_OCR_PRESERVE_LAYOUT)
     extract_tables: bool = True  # DOCX 표 셀을 본문에 함께 색인(PDF는 get_text가 이미 표 텍스트 포함)
     # 재랭킹(cross-encoder): 후보를 넉넉히 뽑아 (질문, 청크) 쌍을 재채점 → 상위 정밀도↑.
     # sentence-transformers를 재사용하므로 신규 의존성 없음. 모델은 최초 사용 시 lazy 로드(~470MB).

@@ -19,7 +19,22 @@ def _collapse_spaced_hangul(text: str) -> str:
     return re.sub(r"(?:[가-힣] ){2,}[가-힣]", lambda m: m.group(0).replace(" ", ""), text)
 
 
-def clean_ocr_text(text: str) -> str:
+def clean_ocr_text(text: str, preserve_tabs: bool | None = None) -> str:
     """줄 단위 공백 정리 + OCR 낱글자 나열('다 운 로 드' → '다운로드') 붙이기."""
+    if preserve_tabs is None:
+        from doxa.core.config import get_settings
+
+        preserve_tabs = get_settings().ocr_preserve_layout
+    if preserve_tabs:
+        lines: list[str] = []
+        for line in text.splitlines():
+            cells = [
+                _collapse_spaced_hangul(re.sub(r" +", " ", cell).strip())
+                for cell in line.split("\t")
+            ]
+            cleaned = "\t".join(cells).strip("\t")
+            if cleaned:
+                lines.append(cleaned)
+        return "\n".join(lines)
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
     return "\n".join(_collapse_spaced_hangul(line) for line in lines if line)
