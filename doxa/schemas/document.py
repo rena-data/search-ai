@@ -57,8 +57,17 @@ class FileMatch(BaseModel):
     matches: int
 
 
+class Citation(BaseModel):
+    index: int
+    chunk_id: str
+    filename: str
+    snippet: str
+    score: float | None = None
+
+
 class AskResponse(BaseModel):
     question: str
     answer: str
     files: list[FileMatch] = []   # 질문 키워드가 매칭된 파일(정확한 구조화 데이터)
     sources: list[SearchHit]
+    citations: list[Citation] = []
