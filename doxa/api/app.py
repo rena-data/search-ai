@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from doxa import __version__
 from doxa.api.middleware import log_requests
-from doxa.api.routes import documents, health, search
+from doxa.api.routes import auth, documents, health, search
 from doxa.core.config import get_settings
 from doxa.core.exceptions import register_exception_handlers
 from doxa.core.logging import setup_logging
@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
             "> 로컬 전용 데모 API라 자체 로그인은 없습니다(외부에 노출하지 마세요)."
         ),
         openapi_tags=[
+            {"name": "auth", "description": "인증 토큰 발급(JWT) · 현재 사용자 조회"},
             {"name": "search", "description": "관련 구절 검색 · 문서 근거 기반 AI 질의응답(RAG)"},
             {"name": "documents", "description": "문서 업로드 · 목록 · 조회 · 삭제 · 복구"},
             {"name": "health", "description": "서비스 상태 점검(API·Elasticsearch·Ollama)"},
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth.router)
     app.include_router(documents.router)
     app.include_router(search.router)
     return app

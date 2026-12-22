@@ -29,6 +29,8 @@ class DocumentResponse(BaseModel):
     filename: str
     chunk_count: int
     chunks: list[SearchHit]
+    department: str | None = None
+    access_roles: list[str] | None = None
 
 
 class DocumentSummary(BaseModel):
@@ -50,6 +52,8 @@ class DeleteResponse(BaseModel):
 class RestoreRequest(BaseModel):
     filename: str
     texts: list[str]
+    department: str | None = None
+    access_roles: list[str] | None = None
 
 
 class FileMatch(BaseModel):
@@ -57,8 +61,17 @@ class FileMatch(BaseModel):
     matches: int
 
 
+class Citation(BaseModel):
+    index: int
+    chunk_id: str
+    filename: str
+    snippet: str
+    score: float | None = None
+
+
 class AskResponse(BaseModel):
     question: str
     answer: str
     files: list[FileMatch] = []   # 질문 키워드가 매칭된 파일(정확한 구조화 데이터)
     sources: list[SearchHit]
+    citations: list[Citation] = []

@@ -1,0 +1,32 @@
+{"id": "kw-01", "query": "2025년 3분기 매출 영업이익률 ARR", "category": "keyword", "relevant_docs": ["finance_q3_2025_report.md"]}
+{"id": "kw-02", "query": "법인카드 영수증 제출 익월 5영업일", "category": "keyword", "relevant_docs": ["finance_expense_policy.md"]}
+{"id": "kw-03", "query": "장기근속 안식휴가 3년 5년 휴가비", "category": "keyword", "relevant_docs": ["hr_annual_leave_policy.md"]}
+{"id": "kw-04", "query": "신규 입사자 수습 기간 3개월 온보딩 버디", "category": "keyword", "relevant_docs": ["hr_onboarding_guide.md"]}
+{"id": "kw-05", "query": "스톡옵션 4년 베스팅 1년 클리프", "category": "keyword", "relevant_docs": ["hr_performance_review.md"]}
+{"id": "kw-06", "query": "WireGuard VPN FIDO2 MFA 최소권한 RBAC", "category": "keyword", "relevant_docs": ["security_access_control.md"]}
+{"id": "kw-07", "query": "데이터 등급 극비 대외비 DLP USB 반출", "category": "keyword", "relevant_docs": ["security_data_classification.md"]}
+{"id": "kw-08", "query": "ko-sroberta-multitask RRF Cross-Encoder 청킹", "category": "keyword", "relevant_docs": ["eng_architecture_overview.md"]}
+{"id": "kw-09", "query": "Canary 10% Argo Rollouts 자동 롤백", "category": "keyword", "relevant_docs": ["eng_deployment_guide.md"]}
+{"id": "kw-10", "query": "토큰 버킷 429 Retry-After Idempotency-Key", "category": "keyword", "relevant_docs": ["eng_api_rate_limit.md"]}
+{"id": "sem-01", "query": "지난 분기에 회사 돈 얼마나 벌었고 수익성은 어땠어?", "category": "semantic", "relevant_docs": ["finance_q3_2025_report.md"]}
+{"id": "sem-02", "query": "미국 출장 갈 때 호텔이랑 밥값 한도가 얼마야?", "category": "semantic", "relevant_docs": ["finance_expense_policy.md"]}
+{"id": "sem-03", "query": "아플 때 쉴 수 있는 날이 며칠이고 진단서는 언제 내야 해?", "category": "semantic", "relevant_docs": ["hr_annual_leave_policy.md"]}
+{"id": "sem-04", "query": "첫 출근하면 노트북이랑 사내 계정은 어떻게 받아?", "category": "semantic", "relevant_docs": ["hr_onboarding_guide.md"]}
+{"id": "sem-05", "query": "연말 평가 비율이랑 연봉 인상 반영 시기가 궁금해", "category": "semantic", "relevant_docs": ["hr_performance_review.md"]}
+{"id": "sem-06", "query": "집에서 회사 서버 접속할 때 필요한 보안 절차 알려줘", "category": "semantic", "relevant_docs": ["security_access_control.md"]}
+{"id": "sem-07", "query": "고객 개인정보를 테스트 서버로 옮길 때 주의사항", "category": "semantic", "relevant_docs": ["security_data_classification.md"]}
+{"id": "sem-08", "query": "검색 엔진이 키워드랑 의미를 어떻게 섞어서 순위를 매겨?", "category": "semantic", "relevant_docs": ["eng_architecture_overview.md"]}
+{"id": "sem-09", "query": "배포 후 에러가 급증하면 서비스가 알아서 되돌아가나?", "category": "semantic", "relevant_docs": ["eng_deployment_guide.md"]}
+{"id": "sem-10", "query": "결제 장애가 왜 터졌고 복구하는 데 몇 분 걸렸어?", "category": "semantic", "relevant_docs": ["incident_postmortem_2025_08.md"]}
+{"id": "mh-01", "query": "SEV-1 결제 장애 발생 시 초동 대응 SLA와 8월 포스트모텀 MTTR", "category": "multi_hop", "relevant_docs": ["incident_postmortem_2025_08.md", "incident_oncall_runbook.md"]}
+{"id": "mh-02", "query": "대외비 고객 데이터 보호 기준과 운영 DB 접근 통제 정책", "category": "multi_hop", "relevant_docs": ["security_data_classification.md", "security_access_control.md"]}
+{"id": "mh-03", "query": "신규 입사자 수습 기간 종료 후 연차 발생 및 평가 주기", "category": "multi_hop", "relevant_docs": ["hr_onboarding_guide.md", "hr_annual_leave_policy.md", "hr_performance_review.md"]}
+{"id": "mh-04", "query": "클라우드 GPU 비용 현황과 서비스 배포 자동 롤백 기준", "category": "multi_hop", "relevant_docs": ["finance_q3_2025_report.md", "eng_deployment_guide.md"]}
+{"id": "mh-05", "query": "API 요청량 제한 429 정책과 하이브리드 검색 아키텍처 구성", "category": "multi_hop", "relevant_docs": ["eng_api_rate_limit.md", "eng_architecture_overview.md"]}
+{"id": "mh-06", "query": "퇴사자 접근 권한 회수 기한과 스톡옵션 행사 기한", "category": "multi_hop", "relevant_docs": ["security_access_control.md", "hr_performance_review.md"]}
+{"id": "neg-01", "query": "사내 구내식당 점심 메뉴 및 식권 가격", "category": "negative", "relevant_docs": []}
+{"id": "neg-02", "query": "본사 지하 주차장 월정액 등록 방법", "category": "negative", "relevant_docs": []}
+{"id": "neg-03", "query": "반려동물 동반 출근 허용 요일 및 규정", "category": "negative", "relevant_docs": []}
+{"id": "neg-04", "query": "유럽 런던 지사 사무실 주소와 전화번호", "category": "negative", "relevant_docs": []}
+{"id": "neg-05", "query": "사내 헬스장 PT 신청 및 이용 시간", "category": "negative", "relevant_docs": []}
+{"id": "neg-06", "query": "통근 셔틀버스 노선표와 배차 간격", "category": "negative", "relevant_docs": []}

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hmac
 import html
+import json
 import os
 import re
 import unicodedata
@@ -28,9 +29,25 @@ import streamlit.components.v1 as components
 st.set_page_config(page_title="DoXA 검색", page_icon="🔎", layout="wide")
 
 
+API = os.getenv("DOXA_API_URL", "http://localhost:8000")
+
+
+def _api_headers() -> dict[str, str]:
+    """백엔드 API 호출용 인증 헤더(JWT Bearer 우선, 없으면 X-API-Key)."""
+    token = st.session_state.get("auth_token")
+    if token:
+        return {"Authorization": f"Bearer {token}"}
+    api_key = os.getenv("DOXA_API_KEY", "").strip()
+    if api_key:
+        return {"X-API-Key": api_key}
+    return {}
+
+
 def _require_login() -> None:
     """접근 전 로그인(아이디/비밀번호). DOXA_AUTH_ENABLED=false 면 생략."""
     if os.getenv("DOXA_AUTH_ENABLED", "true").strip().lower() in ("false", "0", "no", "off"):
+        st.session_state.setdefault("auth_user", "guest")
+        st.session_state.setdefault("auth_roles", ["public"])
         return
     if st.session_state.get("authed"):
         return
@@ -41,6 +58,26 @@ def _require_login() -> None:
         pw = st.text_input("비밀번호", type="password")
         ok = st.form_submit_button("로그인", type="primary")
     if ok:
+        # 1) 백엔드 /auth/token 으로 JWT + 역할 수신 시도
+        try:
+            tr = requests.post(
+                f"{API}/auth/token", json={"username": user, "password": pw}, timeout=5
+            )
+            if tr.ok:
+                tdata = tr.json()
+                st.session_state.authed = True
+                st.session_state.auth_token = tdata["access_token"]
+                st.session_state.auth_user = tdata.get("username", user)
+                st.session_state.auth_roles = tdata.get("roles", ["public"])
+                st.session_state.auth_department = tdata.get("department", "general")
+                st.rerun()
+            if tr.status_code == 401 and "JWT" not in tr.text:
+                st.error("아이디 또는 비밀번호가 올바르지 않습니다.")
+                st.stop()
+        except Exception:  # noqa: BLE001
+            pass
+
+        # 2) 로컬 데모 모드 폴백(DOXA_JWT_SECRET 미설정 또는 API 미실행 시)
         exp_u = os.getenv("DOXA_LOGIN_USER", "admin")
         exp_p = os.getenv("DOXA_LOGIN_PW", "doxa1234")
         # compare_digest: 타이밍 공격 방지. bytes로 비교(str은 비ASCII 입력 시 TypeError → 한글 비번 크래시)
@@ -48,14 +85,15 @@ def _require_login() -> None:
             pw.encode(), exp_p.encode()
         ):
             st.session_state.authed = True
+            st.session_state.auth_user = user
+            st.session_state.auth_roles = ["admin", "public"]
+            st.session_state.auth_department = "all"
             st.rerun()
         st.error("아이디 또는 비밀번호가 올바르지 않습니다.")
     st.stop()
 
 
 _require_login()
-
-API = os.getenv("DOXA_API_URL", "http://localhost:8000")
 # 폴더 자동색인이 기본이므로 업로드 탭은 기본 숨김. 로컬 테스트용으로 켜려면
 # DOXA_UPLOAD_ENABLED=true.
 UPLOAD_ENABLED = os.getenv("DOXA_UPLOAD_ENABLED", "false").strip().lower() in (
@@ -213,7 +251,16 @@ def _restore_dialog() -> None:
         c1, c2 = st.columns([5, 1])
         c1.write(f"📄 {t['filename']}  ·  {len(t['texts'])}청크")
         if c2.button("↩️ 복구", key=f"rst_{i}", use_container_width=True):
-            r = requests.post(f"{API}/restore", json={"filename": t["filename"], "texts": t["texts"]})
+            payload: dict = {"filename": t["filename"], "texts": t["texts"]}
+            if t.get("department") is not None:
+                payload["department"] = t["department"]
+            if t.get("access_roles") is not None:
+                payload["access_roles"] = t["access_roles"]
+            r = requests.post(
+                f"{API}/restore",
+                json=payload,
+                headers=_api_headers(),
+            )
             if r.ok:
                 st.session_state.trash = [x for j, x in enumerate(trash) if j != i]
                 st.toast(f"복구됨: {t['filename']}")
@@ -247,7 +294,7 @@ def _render_dashboard() -> None:
     )
 
     try:
-        r = requests.get(f"{API}/documents", timeout=10)
+        r = requests.get(f"{API}/documents", headers=_api_headers(), timeout=10)
     except Exception:  # noqa: BLE001
         st.error("백엔드 API에 연결할 수 없습니다. uvicorn 서버가 켜져 있는지 확인하세요.")
         return
@@ -368,7 +415,9 @@ body{display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystem
 .kk-src{margin-top:7px;font-size:12px;}
 .kk-src summary{cursor:pointer;color:#1f7a4d;}
 .kk-si{margin-top:4px;color:#333;}
+.kk-si.cited{background:#fff8d6;border-left:3px solid #f59e0b;padding:3px 6px;border-radius:4px;}
 .kk-si b{color:#111;}
+.kk-cite{display:inline-block;background:#e0f2fe;color:#0369a1;font-weight:700;font-size:11px;padding:0 5px;border-radius:999px;margin:0 1px;vertical-align:baseline;}
 .kk-msgs::-webkit-scrollbar{width:8px;}
 .kk-msgs::-webkit-scrollbar-thumb{background:rgba(0,0,0,.28);border-radius:4px;}
 </style>"""
@@ -412,6 +461,12 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
                 f'<div class="kk-row me"><div class="kk-bub me">{text}</div>{time_html}</div>'
             )
         else:
+            cited_indices = {c["index"] for c in m.get("citations", []) if isinstance(c, dict) and "index" in c}
+            text = re.sub(
+                r"\[(\d+)\]",
+                lambda mt: f'<span class="kk-cite">[{mt.group(1)}]</span>',
+                text,
+            )
             files_html = ""
             if m.get("files"):
                 fitems = "".join(
@@ -425,11 +480,19 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
             src = ""
             if m.get("sources"):
                 items = "".join(
-                    f'<div class="kk-si"><b>{html.escape(s["filename"])}</b> · '
+                    f'<div class="kk-si{" cited" if idx in cited_indices else ""}">'
+                    f'<span class="kk-cite">[{idx}]</span> '
+                    f'<b>{html.escape(s["filename"])}</b> · '
                     f'{html.escape(s["text"][:70])}…</div>'
-                    for s in m["sources"]
+                    for idx, s in enumerate(m["sources"], start=1)
                 )
-                src = f'<details class="kk-src"><summary>📎 근거 {len(m["sources"])}건</summary>{items}</details>'
+                open_attr = " open" if cited_indices else ""
+                src = (
+                    f'<details class="kk-src"{open_attr}>'
+                    f'<summary>📎 근거 {len(m["sources"])}건'
+                    f'{f" (인용 {len(cited_indices)}건)" if cited_indices else ""}</summary>'
+                    f"{items}</details>"
+                )
             parts.append(
                 f'<div class="kk-row bot"><div class="kk-av">🤖</div>'
                 f'<div class="kk-bub bot">{text}{files_html}{src}</div>{time_html}</div>'
@@ -458,11 +521,20 @@ for key, label in PAGES.items():
         st.session_state.preview = None
         st.rerun()
 st.sidebar.divider()
+_cur_user = st.session_state.get("auth_user", "guest")
+_cur_roles = st.session_state.get("auth_roles", ["public"])
+st.sidebar.markdown(
+    f"👤 **{_cur_user}** · " + " ".join(f"`{r}`" for r in _cur_roles)
+)
 st.sidebar.caption(f"API: {API}")
 if st.session_state.get("authed") and st.sidebar.button(
     "🚪 로그아웃", key="logout", use_container_width=True
 ):
     st.session_state.authed = False
+    st.session_state.pop("auth_token", None)
+    st.session_state.pop("auth_user", None)
+    st.session_state.pop("auth_roles", None)
+    st.session_state.pop("auth_department", None)
     st.rerun()
 
 # ─────────────────────────── 메인 화면 ───────────────────────────
@@ -481,9 +553,22 @@ elif st.session_state.page == "up":
         type=["pdf", "docx", "pptx", "xlsx", "csv", "md", "markdown", "txt", "hwp",
               "ipynb", "png", "jpg", "jpeg", "tiff", "bmp"],
     )
+    uc1, uc2 = st.columns(2)
+    up_dept = uc1.text_input("소유 부서 (선택)", value=st.session_state.get("auth_department", ""))
+    up_roles = uc2.text_input("허용 역할 (쉼표 구분)", value="public")
     if f and st.button("업로드", type="primary"):
         with st.spinner("색인 중... (파싱·OCR·임베딩)"):
-            r = requests.post(f"{API}/upload", files={"file": (f.name, f.getvalue())})
+            form_data = {}
+            if up_dept.strip():
+                form_data["department"] = up_dept.strip()
+            if up_roles.strip():
+                form_data["access_roles"] = up_roles.strip()
+            r = requests.post(
+                f"{API}/upload",
+                files={"file": (f.name, f.getvalue())},
+                data=form_data,
+                headers=_api_headers(),
+            )
         if r.ok:
             d = r.json()
             st.success(f"✅ {d['filename']} ({d['filetype']}) — 청크 {d['chunk_count']}개 색인 완료")
@@ -541,7 +626,11 @@ elif st.session_state.page == "se":
             st.session_state.active_q = typed.strip()
     q = st.session_state.get("active_q", "")
     if q:
-        r = requests.get(f"{API}/search", params={"q": q, "mode": mode, "size": 10})
+        r = requests.get(
+            f"{API}/search",
+            params={"q": q, "mode": mode, "size": 10},
+            headers=_api_headers(),
+        )
         if not r.ok:
             st.error(f"{r.status_code}: {r.text}")
         else:
@@ -555,7 +644,7 @@ elif st.session_state.page == "se":
 elif st.session_state.page == "do":
     st.title("📄 문서 목록")
     st.caption("업로드된 문서를 확인·삭제하고, 아래에서 내용을 미리봅니다.")
-    r = requests.get(f"{API}/documents")
+    r = requests.get(f"{API}/documents", headers=_api_headers())
     if not r.ok:
         st.error(f"{r.status_code}: {r.text}")
     else:
@@ -578,15 +667,29 @@ elif st.session_state.page == "do":
                         st.rerun()
                     if c3.button("🗑️ 목록 삭제", key=f"del_{d['filename']}", use_container_width=True):
                         # 복구용으로 청크 텍스트를 세션에 보관한 뒤 삭제(최근 10건)
-                        pr = requests.get(f"{API}/document/{quote(d['filename'], safe='/')}")
+                        pr = requests.get(
+                            f"{API}/document/{quote(d['filename'], safe='/')}",
+                            headers=_api_headers(),
+                        )
                         backed_up = pr.ok
                         if backed_up:
-                            texts = [c["text"] for c in pr.json()["chunks"]]
+                            doc_data = pr.json()
+                            texts = [c["text"] for c in doc_data["chunks"]]
                             st.session_state.trash = (
-                                [{"filename": d["filename"], "texts": texts}]
+                                [
+                                    {
+                                        "filename": d["filename"],
+                                        "texts": texts,
+                                        "department": doc_data.get("department"),
+                                        "access_roles": doc_data.get("access_roles"),
+                                    }
+                                ]
                                 + st.session_state.get("trash", [])
                             )[:10]
-                        requests.delete(f"{API}/document/{quote(d['filename'], safe='/')}")
+                        requests.delete(
+                            f"{API}/document/{quote(d['filename'], safe='/')}",
+                            headers=_api_headers(),
+                        )
                         if st.session_state.get("preview") == d["filename"]:
                             st.session_state.preview = None  # 미리보던 문서 삭제 시 닫기
                         st.toast(
@@ -609,7 +712,10 @@ elif st.session_state.page == "do":
                 if close.button("✖ 미리보기 닫기", use_container_width=True):
                     st.session_state.preview = None
                     st.rerun()
-                pr = requests.get(f"{API}/document/{quote(sel, safe='/')}")
+                pr = requests.get(
+                    f"{API}/document/{quote(sel, safe='/')}",
+                    headers=_api_headers(),
+                )
                 if pr.ok:
                     with st.container(height=420, border=True, key="docpreview"):
                         render_hits(pr.json()["chunks"])
@@ -643,33 +749,85 @@ if st.session_state.chat_open:
             st.session_state.chat_pending = msg.strip()
             st.rerun()
 
-        # 2) 대기 중인 질문이 있으면 백그라운드로 답을 받아 붙인다
+        # 2) 대기 중인 질문이 있으면 SSE 스트리밍(/ask/stream)으로 답을 받아 붙인다
         if st.session_state.chat_pending:
             question = st.session_state.chat_pending
+            stream_placeholder = st.empty()
             try:
-                r = requests.get(f"{API}/ask", params={"q": question, "size": 5}, timeout=180)
-                if r.ok:
-                    d = r.json()
-                    st.session_state.chat_history.append(
-                        {
-                            "role": "assistant",
-                            "text": d["answer"],
-                            "sources": d["sources"],
-                            "files": d.get("files", []),
-                            "ts": datetime.now(),
-                        }
-                    )
-                else:
-                    st.session_state.chat_history.append(
-                        {
-                            "role": "assistant",
-                            "text": f"⚠️ 오류 {r.status_code} — Ollama가 켜져 있나요?",
-                            "ts": datetime.now(),
-                        }
-                    )
+                with requests.get(
+                    f"{API}/ask/stream",
+                    params={"q": question, "size": 5},
+                    headers=_api_headers(),
+                    stream=True,
+                    timeout=180,
+                ) as r:
+                    if r.ok:
+                        ev_name = None
+                        tokens: list[str] = []
+                        done_payload: dict | None = None
+                        err_msg: str | None = None
+                        sources_payload: dict = {"files": [], "sources": []}
+                        for raw in r.iter_lines(decode_unicode=True):
+                            if raw is None:
+                                continue
+                            line = raw.strip()
+                            if not line:
+                                ev_name = None
+                                continue
+                            if line.startswith("event:"):
+                                ev_name = line[6:].strip()
+                            elif line.startswith("data:"):
+                                payload = json.loads(line[5:].strip())
+                                if ev_name == "sources":
+                                    sources_payload = payload
+                                elif ev_name == "token":
+                                    tokens.append(payload.get("delta", ""))
+                                    stream_placeholder.markdown(
+                                        f"**🤖 응답 생성 중…**\n\n{''.join(tokens)}▌"
+                                    )
+                                elif ev_name == "done":
+                                    done_payload = payload
+                                elif ev_name == "error":
+                                    err_msg = payload.get("message", "스트리밍 오류")
+                        if err_msg:
+                            st.session_state.chat_history.append(
+                                {"role": "assistant", "text": f"⚠️ {err_msg}", "ts": datetime.now()}
+                            )
+                        elif done_payload is not None:
+                            st.session_state.chat_history.append(
+                                {
+                                    "role": "assistant",
+                                    "text": done_payload.get("answer", "".join(tokens)),
+                                    "sources": done_payload.get("sources", sources_payload.get("sources", [])),
+                                    "files": done_payload.get("files", sources_payload.get("files", [])),
+                                    "citations": done_payload.get("citations", []),
+                                    "ts": datetime.now(),
+                                }
+                            )
+                        else:
+                            st.session_state.chat_history.append(
+                                {
+                                    "role": "assistant",
+                                    "text": "".join(tokens).strip() or "응답이 비어 있습니다.",
+                                    "sources": sources_payload.get("sources", []),
+                                    "files": sources_payload.get("files", []),
+                                    "citations": [],
+                                    "ts": datetime.now(),
+                                }
+                            )
+                    else:
+                        st.session_state.chat_history.append(
+                            {
+                                "role": "assistant",
+                                "text": f"⚠️ 오류 {r.status_code} — Ollama가 켜져 있나요?",
+                                "ts": datetime.now(),
+                            }
+                        )
             except Exception as exc:  # noqa: BLE001
                 st.session_state.chat_history.append(
                     {"role": "assistant", "text": f"⚠️ 연결 실패: {exc}", "ts": datetime.now()}
                 )
+            finally:
+                stream_placeholder.empty()
             st.session_state.chat_pending = None
             st.rerun()

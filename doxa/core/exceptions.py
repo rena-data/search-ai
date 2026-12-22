@@ -57,6 +57,20 @@ class NotFoundError(DoxaError):
     code = "not_found"
 
 
+class AuthenticationError(DoxaError):
+    """인증에 실패했습니다."""
+
+    status_code = 401
+    code = "authentication_error"
+
+
+class AuthorizationError(DoxaError):
+    """요청한 작업을 수행할 권한이 없습니다."""
+
+    status_code = 403
+    code = "authorization_error"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """``DoxaError`` → ``ErrorResponse``(JSON) 변환 핸들러를 등록한다."""
 

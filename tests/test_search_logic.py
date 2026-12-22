@@ -52,6 +52,8 @@ def test_rerank_reorders_by_cross_encoder_score(monkeypatch):
 
 def test_rerank_falls_back_on_error(monkeypatch):
     """재랭커 로드/추론 실패 시 원래 상위 결과로 폴백한다(검색이 죽지 않음)."""
+    import pytest
+
     from doxa import rerank as rr
 
     class _Boom:
@@ -61,3 +63,5 @@ def test_rerank_falls_back_on_error(monkeypatch):
     monkeypatch.setattr(rr, "get_reranker", lambda: _Boom())
     hits = [{"text": "a"}, {"text": "b"}, {"text": "c"}]
     assert rr.rerank("q", hits, top_k=2) == hits[:2]  # 폴백: 원래 순서 상위 2개
+    with pytest.raises(RuntimeError, match="model unavailable"):
+        rr.rerank("q", hits, top_k=2, raise_on_error=True)

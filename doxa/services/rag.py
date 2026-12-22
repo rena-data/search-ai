@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Iterator
 
 from doxa.llm import get_llm
 from doxa.services.documents import (
@@ -128,7 +129,7 @@ def _meta_answer(question: str, files: list[dict]) -> dict | None:
 
 def build_system(files: list[dict], matches: list[dict], chunks: list[dict]) -> str:
     """지시 + 근거(개수·발췌)를 담은 system 메시지를 만든다(파일명은 제외)."""
-    context = "\n\n".join(f"({i + 1}) {c['text']}" for i, c in enumerate(chunks))
+    context = "\n\n".join(f"[{i + 1}] {c['text']}" for i, c in enumerate(chunks))
     return (
         "당신은 사내 문서 검색 도우미입니다. 아래 [정보]만 근거로 한국어로 간결하고 직접적으로 답하세요.\n"
         "- 저장된 파일 개수를 물으면 총 개수로 답합니다.\n"
@@ -138,6 +139,7 @@ def build_system(files: list[dict], matches: list[dict], chunks: list[dict]) -> 
         "'가장 큰 성과 3개'처럼 정리·추출 요청이면 발췌 속 경험·프로젝트에서 직접 뽑아 정리합니다. "
         "발췌에 조금이라도 관련 내용이 있으면 그걸로 답하고, 정말 아무 관련 내용이 없을 때만 "
         "'문서에서 찾을 수 없습니다'라고 답합니다.\n"
+        "- 답변에 사용한 [발췌] 근거 번호를 문장 끝에 [1], [2] 형식으로 표기하세요.\n"
         "- 성과·강점·경험·프로젝트를 묻는 질문은 (하나만 물어도) 관련 항목 2~3개를 뽑아 "
         "**번호 목록으로만** 답하세요. 다른 문장 없이 아래 형식 그대로 출력:\n"
         "1. 핵심 제목 — 한 줄 설명\n"
@@ -152,14 +154,96 @@ def build_system(files: list[dict], matches: list[dict], chunks: list[dict]) -> 
     )
 
 
-def answer(question: str, size: int = 5) -> dict:
-    """질문에 대해 답변(개수·내용)과 정확한 매칭 파일 목록·출처를 반환한다."""
-    files = list_documents()
+def extract_citations(answer_text: str, chunks: list[dict], snippet_len: int = 200) -> list[dict]:
+    """답변 내 ``[1]``, ``[2]`` 인용 번호를 검색된 청크 메타데이터로 매핑한다."""
+    if not answer_text or not chunks:
+        return []
+    seen: set[int] = set()
+    citations: list[dict] = []
+    for raw_idx in re.findall(r"\[(\d+)\]", answer_text):
+        idx = int(raw_idx)
+        if idx in seen or idx < 1 or idx > len(chunks):
+            continue
+        seen.add(idx)
+        ch = chunks[idx - 1]
+        text = ch.get("text", "")
+        snippet = text[:snippet_len] + ("…" if len(text) > snippet_len else "")
+        citations.append(
+            {
+                "index": idx,
+                "chunk_id": ch.get("id", ""),
+                "filename": ch.get("filename", ""),
+                "snippet": snippet,
+                "score": ch.get("score"),
+            }
+        )
+    return citations
+
+
+def answer(question: str, size: int = 5, roles: list[str] | None = None) -> dict:
+    """질문에 대해 답변(개수·내용)과 정확한 매칭 파일 목록·출처·인용을 반환한다."""
+    files = list_documents(roles=roles)
     meta = _meta_answer(question, files)  # 파일 개수/목록 질문은 LLM 없이 정확히 답
     if meta is not None:
-        return {"question": question, "answer": meta["answer"], "files": meta["files"], "sources": []}
+        return {
+            "question": question,
+            "answer": meta["answer"],
+            "files": meta["files"],
+            "sources": [],
+            "citations": [],
+        }
     keyword = extract_keywords(question)
-    matches = files_for_query(keyword) if keyword.strip() else []
-    hits = search(question, mode="hybrid", size=size)
+    matches = files_for_query(keyword, roles=roles) if keyword.strip() else []
+    hits = search(question, mode="hybrid", size=size, roles=roles)
     text = get_llm().chat(build_system(files, matches, hits), question)
-    return {"question": question, "answer": text, "files": matches, "sources": hits}
+    citations = extract_citations(text, hits)
+    return {
+        "question": question,
+        "answer": text,
+        "files": matches,
+        "sources": hits,
+        "citations": citations,
+    }
+
+
+def answer_stream(question: str, size: int = 5, roles: list[str] | None = None) -> Iterator[dict]:
+    """SSE 스트리밍용 이벤트 시퀀스(sources → token* → done)를 순차적으로 yield한다."""
+    files = list_documents(roles=roles)
+    meta = _meta_answer(question, files)
+    if meta is not None:
+        yield {"event": "sources", "data": {"files": meta["files"], "sources": []}}
+        yield {"event": "token", "data": {"delta": meta["answer"]}}
+        yield {
+            "event": "done",
+            "data": {
+                "question": question,
+                "answer": meta["answer"],
+                "files": meta["files"],
+                "sources": [],
+                "citations": [],
+            },
+        }
+        return
+
+    keyword = extract_keywords(question)
+    matches = files_for_query(keyword, roles=roles) if keyword.strip() else []
+    hits = search(question, mode="hybrid", size=size, roles=roles)
+    yield {"event": "sources", "data": {"files": matches, "sources": hits}}
+
+    parts: list[str] = []
+    for delta in get_llm().chat_stream(build_system(files, matches, hits), question):
+        parts.append(delta)
+        yield {"event": "token", "data": {"delta": delta}}
+
+    full_text = "".join(parts).strip()
+    citations = extract_citations(full_text, hits)
+    yield {
+        "event": "done",
+        "data": {
+            "question": question,
+            "answer": full_text,
+            "files": matches,
+            "sources": hits,
+            "citations": citations,
+        },
+    }

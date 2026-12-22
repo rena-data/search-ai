@@ -17,6 +17,8 @@ def build_mapping(dim: int) -> dict:
         "properties": {
             "filename": {"type": "keyword"},
             "content_hash": {"type": "keyword"},  # 내용 동일 중복 방지용
+            "department": {"type": "keyword"},  # 문서 소유 부서(ACL/필터링용)
+            "access_roles": {"type": "keyword"},  # 열람 허용 역할 목록(RBAC/ACL)
             "index": {"type": "integer"},
             "indexed_at": {"type": "date"},
             "text": {"type": "text", "analyzer": "nori"},

@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     max_upload_mb: int = 50  # /upload 파일 크기 상한(MB). 초과 시 413 — OCR 등 무거운 처리 전에 거절
     docs_dir: str = "data/inbox"  # 폴더 자동 색인 기본 경로(scripts.ingest_folder). 절대경로 지정 가능
 
+    # --- 인증 & 문서 ACL/RBAC (기본 비활성화 → 기존 테스트·로컬 데모 100% 하위호환) ---
+    api_auth_enabled: bool = False
+    api_keys_json: str = ""  # {"<key>": {"username": "...", "roles": ["..."], "department": "..."}}
+    auth_users_json: str = ""  # {"<user>": {"password": "...", "roles": ["..."], "department": "..."}}
+    jwt_secret: str = ""  # HS256 서명 키(운영 시 충분히 긴 무작위 문자열 필수)
+    jwt_expire_minutes: int = 480  # JWT 만료 시간(분, 기본 8시간)
+    default_access_roles: list[str] = Field(default_factory=lambda: ["public"])
+
 
 @lru_cache
 def get_settings() -> Settings:

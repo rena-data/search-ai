@@ -11,6 +11,7 @@ from doxa.search.store import (
     list_documents,
     rrf_merge,
     search_bm25,
+    search_dense,
     search_hybrid,
 )
 
@@ -22,6 +23,7 @@ __all__ = [
     "index_chunks",
     "find_duplicate",
     "search_bm25",
+    "search_dense",
     "search_hybrid",
     "rrf_merge",
     "get_document",
