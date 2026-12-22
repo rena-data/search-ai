@@ -17,6 +17,8 @@ class SearchHit(BaseModel):
     score: float | None = None
     filename: str
     text: str
+    department: str | None = None
+    access_roles: list[str] | None = None
 
 
 class SearchResponse(BaseModel):
