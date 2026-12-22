@@ -62,6 +62,16 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 480  # JWT 만료 시간(분, 기본 8시간)
     default_access_roles: list[str] = Field(default_factory=lambda: ["public"])
 
+    # --- OIDC / JWKS 외부 IdP 연동 (선택, 기본 비활성화) ---
+    oidc_enabled: bool = False
+    oidc_issuer: str = ""
+    oidc_audience: str = ""
+    oidc_jwks_url: str = ""
+    oidc_jwks_ttl_seconds: int = 300
+    oidc_roles_claim: str = "roles"
+    oidc_department_claim: str = "department"
+    oidc_username_claim: str = "preferred_username"
+
 
 @lru_cache
 def get_settings() -> Settings:
