@@ -14,7 +14,6 @@ import hmac
 import html
 import json
 import os
-import re
 import unicodedata
 from collections import Counter
 from datetime import datetime
@@ -25,6 +24,37 @@ import pandas as pd
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
+
+try:
+    from ui.helpers import (
+        ALL_DEPARTMENTS,
+        benchmark_rows,
+        extract_departments,
+        filter_hits_by_department,
+        format_score,
+        linkify_citations_html,
+        load_benchmark_report,
+        render_acl_badges_html,
+        render_citation_inspector_html,
+        snippet,
+        summarize_benchmark_tradeoff,
+        text_block_html,
+    )
+except ImportError:
+    from helpers import (  # type: ignore[no-redef]
+        ALL_DEPARTMENTS,
+        benchmark_rows,
+        extract_departments,
+        filter_hits_by_department,
+        format_score,
+        linkify_citations_html,
+        load_benchmark_report,
+        render_acl_badges_html,
+        render_citation_inspector_html,
+        snippet,
+        summarize_benchmark_tradeoff,
+        text_block_html,
+    )
 
 st.set_page_config(page_title="DoXA 검색", page_icon="🔎", layout="wide")
 
@@ -158,6 +188,14 @@ st.markdown(
     .doxa-chip.down .d{ background:#e74c3c; animation:doxa-blink 1s ease-in-out infinite; }
     @keyframes doxa-blink{ 0%,100%{ opacity:1; box-shadow:0 0 0 0 rgba(231,76,60,.55); }
         50%{ opacity:.3; box-shadow:0 0 0 5px rgba(231,76,60,0); } }
+    /* 부서 / ACL 권한 pill 배지 */
+    .doxa-badges{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:2px 0 8px; }
+    .doxa-badge{ display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px;
+        font-size:11.5px; font-weight:600; letter-spacing:.1px; line-height:1.4; }
+    .doxa-badge.dept{ background:rgba(79,70,229,.12); color:#4f46e5; border:1px solid rgba(79,70,229,.3); }
+    .doxa-badge.dept.muted{ background:rgba(128,128,128,.1); color:rgba(128,128,128,.9); border-color:rgba(128,128,128,.25); }
+    .doxa-badge.role{ background:rgba(217,119,6,.12); color:#b45309; border:1px solid rgba(217,119,6,.3); }
+    .doxa-badge.role.public{ background:rgba(16,185,129,.12); color:#047857; border:1px solid rgba(16,185,129,.3); }
     @media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important; } }
     </style>
     """,
@@ -178,59 +216,35 @@ if UPLOAD_ENABLED:
 
 
 def _text_html(text: str, query: str | None) -> str:
-    """본문을 '있는 그대로'(마크다운 미해석) 보여주는 HTML. 검색어는 <mark>로 강조.
-
-    st.html은 마크다운을 해석하지 않으므로 .md의 #·* 같은 기호가 원문 그대로 보인다.
-    """
-    body = html.escape(text)
-    if query:
-        terms = sorted({t for t in re.split(r"\s+", query.strip()) if t}, key=len, reverse=True)
-        for term in terms:
-            body = re.sub(
-                f"({re.escape(html.escape(term))})", r"<mark>\1</mark>", body, flags=re.IGNORECASE
-            )
-    return (
-        '<div style="white-space:pre-wrap; word-break:break-word; '
-        f'font-size:14px; line-height:1.6">{body}</div>'
-    )
+    """본문을 '있는 그대로'(마크다운 미해석) 보여주는 HTML. 검색어는 <mark>로 강조."""
+    return text_block_html(text, query)
 
 
 def render_hits(hits: list[dict], query: str | None = None) -> None:
     """청크 전체 표시(문서 미리보기용)."""
     for h in hits:
-        score = f"{h['score']:.3f}" if h.get("score") is not None else "-"
+        score = format_score(h.get("score"))
         st.markdown(f"**📄 {h['filename']}**  ·  score `{score}`")
         st.html(_text_html(h["text"], query))
         st.divider()
 
 
 def _snippet(text: str, query: str, width: int = 200) -> str:
-    """키워드가 처음 나오는 '줄'부터 몇 줄만 보여준다(앞의 잡음 줄은 제외).
-
-    청크 전체가 아니라 검색어가 걸린 구절만 → 스캔이 쉽음. 매칭 없으면(의미검색) 앞부분.
-    """
-    terms = [t.lower() for t in re.split(r"\s+", (query or "").strip()) if t]
-    lines = [ln for ln in text.splitlines() if ln.strip()]
-    hit = next((i for i, ln in enumerate(lines) if any(t in ln.lower() for t in terms)), -1)
-    if hit == -1:
-        return text[:width] + ("…" if len(text) > width else "")
-    out, total = [], 0
-    for ln in lines[hit:]:
-        out.append(ln)
-        total += len(ln)
-        if total >= width:
-            break
-    tail = "…" if (hit + len(out) < len(lines) or total >= width) else ""
-    return "\n".join(out) + tail
+    """키워드가 처음 나오는 '줄'부터 몇 줄만 보여준다(앞의 잡음 줄은 제외)."""
+    return snippet(text, query, width=width)
 
 
 def render_search_results(hits: list[dict], query: str) -> None:
-    """검색 결과: 키워드 주변 발췌만 + 전체는 문서 미리보기로 연결."""
+    """검색 결과: 부서/ACL 배지 + 키워드 주변 발췌 + 전체는 문서 미리보기로 연결."""
     for h in hits:
-        score = f"{h['score']:.3f}" if h.get("score") is not None else "-"
+        score = format_score(h.get("score"))
         c1, c2 = st.columns([5, 1])
         with c1:
             st.markdown(f"**📄 {h['filename']}**  ·  score `{score}`")
+            st.markdown(
+                render_acl_badges_html(h.get("department"), h.get("access_roles")),
+                unsafe_allow_html=True,
+            )
             st.html(_text_html(_snippet(h["text"], query), query))
         if c2.button("📄 미리보기", key=f"goprev_{h['id']}", use_container_width=True):
             st.session_state.preview = h["filename"]  # 문서 페이지에서 이 문서 미리보기
@@ -273,6 +287,75 @@ def _ext(filename: str) -> str:
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else "무확장자"
 
 
+def _render_benchmark_tab() -> None:
+    """4-Way 검색 정량 평가(BM25 vs Dense vs Hybrid RRF vs Hybrid+Rerank) 벤치마크 탭."""
+    results, source_label = load_benchmark_report()
+    rows = benchmark_rows(results, top_k=5)
+    tradeoff = summarize_benchmark_tradeoff(results, top_k=5)
+
+    st.caption(
+        f"데이터 출처: `{source_label}` · 4-Way 검색 품질(Recall / MRR / NDCG) 및 응답 지연(P50 / P95) 비교"
+    )
+
+    st.markdown(
+        '<div class="kpi-row">'
+        f'<div class="kpi"><div class="ic">🏆</div><div class="num">{tradeoff["best_mrr"]:.4f}</div>'
+        f'<div class="lbl">최고 MRR@5 ({html.escape(tradeoff["best_mrr_mode"])})</div></div>'
+        f'<div class="kpi"><div class="ic">🎯</div><div class="num">{tradeoff["best_recall3"]:.4f}</div>'
+        f'<div class="lbl">최고 Recall@3 ({html.escape(tradeoff["best_recall3_mode"])})</div></div>'
+        f'<div class="kpi"><div class="ic">⚡</div><div class="num">{tradeoff["fastest_p95_ms"]:.1f}ms</div>'
+        f'<div class="lbl">최저 P95 지연 ({html.escape(tradeoff["fastest_mode"])})</div></div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    table_df = pd.DataFrame(
+        [
+            {
+                "모드": r["mode"],
+                "구성": r["label"],
+                "Recall@1": f"{r['recall@1']:.4f}",
+                "Recall@3": f"{r['recall@3']:.4f}",
+                "Recall@5": f"{r['recall@5']:.4f}",
+                "MRR@5": f"{r['mrr@5']:.4f}",
+                "NDCG@5": f"{r['ndcg@5']:.4f}",
+                "P50 (ms)": f"{r['p50_ms']:.1f}",
+                "P95 (ms)": f"{r['p95_ms']:.1f}",
+            }
+            for r in rows
+        ]
+    )
+    st.subheader("4-Way 검색 모드 비교표")
+    st.dataframe(table_df, use_container_width=True, hide_index=True)
+
+    chart_df = pd.DataFrame(rows)
+    if not chart_df.empty:
+        st.subheader("지연(P95 ms) vs 재현율(Recall@3) 트레이드오프")
+        with st.container(border=True):
+            scatter = (
+                alt.Chart(chart_df)
+                .mark_circle(size=180, opacity=0.85)
+                .encode(
+                    x=alt.X("p95_ms:Q", title="P95 Latency (ms)"),
+                    y=alt.Y(
+                        "recall@3:Q",
+                        title="Recall@3",
+                        scale=alt.Scale(domain=[0.90, 1.01]),
+                    ),
+                    color=alt.Color("mode:N", legend=alt.Legend(title="모드")),
+                    tooltip=["mode", "recall@3", "mrr@5", "p50_ms", "p95_ms"],
+                )
+            )
+            labels = (
+                alt.Chart(chart_df)
+                .mark_text(align="left", dx=10, dy=-6, fontSize=11)
+                .encode(x="p95_ms:Q", y="recall@3:Q", text="mode:N")
+            )
+            st.altair_chart((scatter + labels).properties(height=280), use_container_width=True)
+
+    st.info(f"💡 **Latency vs Recall 요약:** {tradeoff['summary_text']}")
+
+
 def _render_dashboard() -> None:
     st.title("📊 대시보드")
 
@@ -293,98 +376,104 @@ def _render_dashboard() -> None:
         unsafe_allow_html=True,
     )
 
-    try:
-        r = requests.get(f"{API}/documents", headers=_api_headers(), timeout=10)
-    except Exception:  # noqa: BLE001
-        st.error("백엔드 API에 연결할 수 없습니다. uvicorn 서버가 켜져 있는지 확인하세요.")
-        return
-    if not r.ok:
-        st.error(f"문서 목록을 불러오지 못했습니다: {r.status_code}")
-        return
-    docs = r.json()["documents"]
+    tab_overview, tab_bench = st.tabs(["📈 현황 요약", "📊 검색 벤치마크"])
 
-    total_chunks = sum(d["chunk_count"] for d in docs)
-    n_formats = len({_ext(d["filename"]) for d in docs})
-    st.markdown(
-        '<div class="kpi-row">'
-        f'<div class="kpi"><div class="ic">📄</div><div class="num">{len(docs):,}</div><div class="lbl">문서 수</div></div>'
-        f'<div class="kpi"><div class="ic">🧩</div><div class="num">{total_chunks:,}</div><div class="lbl">총 청크 수</div></div>'
-        f'<div class="kpi"><div class="ic">🗂️</div><div class="num">{n_formats}</div><div class="lbl">파일 형식</div></div>'
-        "</div>",
-        unsafe_allow_html=True,
-    )
+    with tab_bench:
+        _render_benchmark_tab()
 
-    if not docs:
-        st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
-        return
+    with tab_overview:
+        try:
+            r = requests.get(f"{API}/documents", headers=_api_headers(), timeout=10)
+        except Exception:  # noqa: BLE001
+            st.error("백엔드 API에 연결할 수 없습니다. uvicorn 서버가 켜져 있는지 확인하세요.")
+            return
+        if not r.ok:
+            st.error(f"문서 목록을 불러오지 못했습니다: {r.status_code}")
+            return
+        docs = r.json()["documents"]
 
-    left, right = st.columns([1, 1])
-    with left:
-        st.subheader("문서 형식 분포")
-        counts = Counter(_ext(d["filename"]) for d in docs)
-        ranked = counts.most_common()
-        rows = [{"형식": f, "개수": n} for f, n in ranked[:6]]
-        rest = ranked[6:]  # 나머지는 '기타'로 묶고, 라벨은 2줄(무확장자 제외 · 상위 2개 + 등)
-        if rest:
-            shown = [f for f, _ in rest if f != "무확장자"][:2]
-            label = f"기타\n({', '.join(shown)} 등)" if shown else "기타"
-            rows.append({"형식": label, "개수": sum(n for _, n in rest)})
-        fmt_df = pd.DataFrame(rows)
-        # 도넛(크게·안쪽 구멍 얇게) + 우측 범례 복원 + 각 조각에 개수 표기
-        base = alt.Chart(fmt_df).encode(
-            theta=alt.Theta("개수:Q", stack=True),
-            color=alt.Color(
-                "형식:N",
-                legend=alt.Legend(title="형식", orient="left", labelExpr="split(datum.label, '\\n')"),
-            ),
-            tooltip=["형식", "개수"],
+        total_chunks = sum(d["chunk_count"] for d in docs)
+        n_formats = len({_ext(d["filename"]) for d in docs})
+        st.markdown(
+            '<div class="kpi-row">'
+            f'<div class="kpi"><div class="ic">📄</div><div class="num">{len(docs):,}</div><div class="lbl">문서 수</div></div>'
+            f'<div class="kpi"><div class="ic">🧩</div><div class="num">{total_chunks:,}</div><div class="lbl">총 청크 수</div></div>'
+            f'<div class="kpi"><div class="ic">🗂️</div><div class="num">{n_formats}</div><div class="lbl">파일 형식</div></div>'
+            "</div>",
+            unsafe_allow_html=True,
         )
-        with st.container(border=True):
-            st.altair_chart(
-                (
-                    base.mark_arc(innerRadius=38, outerRadius=115)
-                    + base.mark_text(radius=133, fontSize=12).encode(text="개수:Q")
-                ).properties(height=340),
-                use_container_width=True,
+
+        if not docs:
+            st.info(f"아직 색인된 문서가 없습니다. {_ADD_HINT}")
+            return
+
+        left, right = st.columns([1, 1])
+        with left:
+            st.subheader("문서 형식 분포")
+            counts = Counter(_ext(d["filename"]) for d in docs)
+            ranked = counts.most_common()
+            rows = [{"형식": f, "개수": n} for f, n in ranked[:6]]
+            rest = ranked[6:]  # 나머지는 '기타'로 묶고, 라벨은 2줄(무확장자 제외 · 상위 2개 + 등)
+            if rest:
+                shown = [f for f, _ in rest if f != "무확장자"][:2]
+                label = f"기타\n({', '.join(shown)} 등)" if shown else "기타"
+                rows.append({"형식": label, "개수": sum(n for _, n in rest)})
+            fmt_df = pd.DataFrame(rows)
+            # 도넛(크게·안쪽 구멍 얇게) + 우측 범례 복원 + 각 조각에 개수 표기
+            base = alt.Chart(fmt_df).encode(
+                theta=alt.Theta("개수:Q", stack=True),
+                color=alt.Color(
+                    "형식:N",
+                    legend=alt.Legend(title="형식", orient="left", labelExpr="split(datum.label, '\\n')"),
+                ),
+                tooltip=["형식", "개수"],
             )
-    with right:
-        st.subheader("문서 누적 추이")
-        days = Counter((d["indexed_at"] or "")[:10] for d in docs if d.get("indexed_at"))
-        with st.container(border=True):  # 형식 분포와 동일하게 박스로 감쌈
-            if days:
-                cum, rows = 0, []
-                for k in sorted(days):
-                    cum += days[k]
-                    rows.append({"날짜": f"{int(k[5:7])}/{int(k[8:10])}", "누적 문서 수": cum})
-                # 날짜를 이산값(:O)으로 → 실제 색인일 수만큼만 눈금(하루 내 중복 눈금 방지)
+            with st.container(border=True):
                 st.altair_chart(
-                    alt.Chart(pd.DataFrame(rows)).mark_area(opacity=0.5, line=True).encode(
-                        x=alt.X("날짜:O", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
-                        y=alt.Y("누적 문서 수:Q", title=None),
-                        tooltip=["날짜", "누적 문서 수"],
+                    (
+                        base.mark_arc(innerRadius=38, outerRadius=115)
+                        + base.mark_text(radius=133, fontSize=12).encode(text="개수:Q")
                     ).properties(height=340),
                     use_container_width=True,
                 )
-            else:
-                st.caption("색인 시각 정보가 없습니다.")
+        with right:
+            st.subheader("문서 누적 추이")
+            days = Counter((d["indexed_at"] or "")[:10] for d in docs if d.get("indexed_at"))
+            with st.container(border=True):  # 형식 분포와 동일하게 박스로 감쌈
+                if days:
+                    cum, rows = 0, []
+                    for k in sorted(days):
+                        cum += days[k]
+                        rows.append({"날짜": f"{int(k[5:7])}/{int(k[8:10])}", "누적 문서 수": cum})
+                    # 날짜를 이산값(:O)으로 → 실제 색인일 수만큼만 눈금(하루 내 중복 눈금 방지)
+                    st.altair_chart(
+                        alt.Chart(pd.DataFrame(rows)).mark_area(opacity=0.5, line=True).encode(
+                            x=alt.X("날짜:O", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
+                            y=alt.Y("누적 문서 수:Q", title=None),
+                            tooltip=["날짜", "누적 문서 수"],
+                        ).properties(height=340),
+                        use_container_width=True,
+                    )
+                else:
+                    st.caption("색인 시각 정보가 없습니다.")
 
-    # 최근 저장 Top 5 — 전체 폭(하단)이라 긴 파일명도 안 잘림 + 순위(index) 표시
-    st.subheader("최근 저장된 파일 Top 5")
-    recent = sorted(docs, key=lambda d: d.get("indexed_at") or "", reverse=True)[:5]
-    df = pd.DataFrame(
-        [
-            {
-                "파일": d["filename"],
-                "형식": _ext(d["filename"]),
-                "청크": d["chunk_count"],
-                "저장시각": (d.get("indexed_at") or "-")[:19].replace("T", " "),
-            }
-            for d in recent
-        ]
-    )
-    df.index = range(1, len(df) + 1)
-    df.index.name = "순위"
-    st.dataframe(df, use_container_width=True)
+        # 최근 저장 Top 5 — 전체 폭(하단)이라 긴 파일명도 안 잘림 + 순위(index) 표시
+        st.subheader("최근 저장된 파일 Top 5")
+        recent = sorted(docs, key=lambda d: d.get("indexed_at") or "", reverse=True)[:5]
+        df = pd.DataFrame(
+            [
+                {
+                    "파일": d["filename"],
+                    "형식": _ext(d["filename"]),
+                    "청크": d["chunk_count"],
+                    "저장시각": (d.get("indexed_at") or "-")[:19].replace("T", " "),
+                }
+                for d in recent
+            ]
+        )
+        df.index = range(1, len(df) + 1)
+        df.index.name = "순위"
+        st.dataframe(df, use_container_width=True)
 
 
 def _fmt_time(ts: datetime) -> str:
@@ -412,17 +501,30 @@ body{display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystem
 .kk-typing{color:#888;letter-spacing:3px;}
 .kk-date{align-self:center;background:rgba(0,0,0,.16);color:#fff;font-size:11px;border-radius:11px;padding:3px 11px;margin:4px auto;}
 .kk-time{align-self:flex-end;font-size:10px;color:#4d5a68;margin:0 3px 3px;white-space:nowrap;}
-.kk-src{margin-top:7px;font-size:12px;}
-.kk-src summary{cursor:pointer;color:#1f7a4d;}
+.kk-src{margin-top:8px;font-size:12px;}
+.kk-src>summary{cursor:pointer;color:#1f7a4d;font-weight:600;}
 .kk-si{margin-top:4px;color:#333;}
-.kk-si.cited{background:#fff8d6;border-left:3px solid #f59e0b;padding:3px 6px;border-radius:4px;}
 .kk-si b{color:#111;}
-.kk-cite{display:inline-block;background:#e0f2fe;color:#0369a1;font-weight:700;font-size:11px;padding:0 5px;border-radius:999px;margin:0 1px;vertical-align:baseline;}
+.kk-cite{display:inline-block;background:#e0f2fe;color:#0369a1;font-weight:700;font-size:11px;padding:0 5px;border-radius:999px;margin:0 1px;vertical-align:baseline;text-decoration:none;cursor:pointer;}
+.kk-cite:hover{background:#bae6fd;}
+.kk-cite-list{display:flex;flex-direction:column;gap:6px;margin-top:6px;}
+.kk-cite-card{border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;padding:4px 7px;transition:box-shadow .2s,border-color .2s;}
+.kk-cite-card.cited{background:#fffbeb;border-color:#f59e0b;border-left:3px solid #f59e0b;}
+.kk-cite-card.flash{box-shadow:0 0 0 2px #0284c7;}
+.kk-cite-card summary{cursor:pointer;display:flex;align-items:center;gap:4px;flex-wrap:wrap;list-style:none;font-size:11.5px;color:#1e293b;}
+.kk-cite-card summary::-webkit-details-marker{display:none;}
+.kk-cite-fn{font-weight:700;color:#0f172a;word-break:break-all;}
+.kk-score{margin-left:auto;font-size:10.5px;color:#475569;background:rgba(15,23,42,.06);padding:1px 6px;border-radius:999px;}
+.kk-cited-tag{font-size:10px;font-weight:700;color:#92400e;background:#fde68a;padding:1px 5px;border-radius:999px;}
+.kk-cite-body{margin-top:5px;padding-top:5px;border-top:1px dashed #cbd5e1;font-size:11.5px;line-height:1.45;color:#334155;}
+.kk-cite-meta{font-size:10.5px;color:#4f46e5;margin-bottom:3px;font-weight:600;}
+.kk-cite-snip{white-space:pre-wrap;word-break:break-word;}
+.kk-cite-snip mark{background:#fef08a;color:#111;padding:0 2px;border-radius:2px;}
 .kk-msgs::-webkit-scrollbar{width:8px;}
 .kk-msgs::-webkit-scrollbar-thumb{background:rgba(0,0,0,.28);border-radius:4px;}
 </style>"""
 
-# 마지막 '내가 보낸' 메시지를 맨 위로 올려서 그 아래로 답을 보게 한다
+# 마지막 '내가 보낸' 메시지를 맨 위로 올려서 그 아래로 답을 보게 한다 + 인용 배지 클릭 시 근거 카드 열기
 _CHAT_SCROLL = """<script>
 (function(){
   var d=document.querySelector('.kk-msgs'); if(!d) return;
@@ -432,6 +534,19 @@ _CHAT_SCROLL = """<script>
     else { d.scrollTop = d.scrollHeight; }
   }
   go(); setTimeout(go,80); setTimeout(go,250);
+  d.addEventListener('click', function(ev){
+    var a=ev.target.closest('a.kk-cite[data-cite-target]');
+    if(!a) return;
+    ev.preventDefault();
+    var card=document.getElementById(a.getAttribute('data-cite-target'));
+    if(!card) return;
+    var outer=card.closest('details.kk-src');
+    if(outer) outer.open=true;
+    card.open=true;
+    card.scrollIntoView({behavior:'smooth', block:'nearest'});
+    card.classList.add('flash');
+    setTimeout(function(){ card.classList.remove('flash'); }, 900);
+  });
 })();
 </script>"""
 
@@ -447,7 +562,8 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
         '"실습이 든 파일 알려줘" · "저장된 파일 몇 개야?"</span></div></div>',
     ]
     last_date = None
-    for m in history:
+    last_user_query = ""
+    for msg_idx, m in enumerate(history):
         ts = m.get("ts")
         if ts:
             day = _fmt_date(ts)
@@ -457,16 +573,12 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
         time_html = f'<span class="kk-time">{_fmt_time(ts)}</span>' if ts else ""
         text = html.escape(m["text"]).replace("\n", "<br>")
         if m["role"] == "user":
+            last_user_query = m["text"]
             parts.append(
                 f'<div class="kk-row me"><div class="kk-bub me">{text}</div>{time_html}</div>'
             )
         else:
-            cited_indices = {c["index"] for c in m.get("citations", []) if isinstance(c, dict) and "index" in c}
-            text = re.sub(
-                r"\[(\d+)\]",
-                lambda mt: f'<span class="kk-cite">[{mt.group(1)}]</span>',
-                text,
-            )
+            text = linkify_citations_html(text, msg_idx)
             files_html = ""
             if m.get("files"):
                 fitems = "".join(
@@ -477,22 +589,12 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
                     f'<details class="kk-src"><summary>📁 관련 파일 {len(m["files"])}개</summary>'
                     f"{fitems}</details>"
                 )
-            src = ""
-            if m.get("sources"):
-                items = "".join(
-                    f'<div class="kk-si{" cited" if idx in cited_indices else ""}">'
-                    f'<span class="kk-cite">[{idx}]</span> '
-                    f'<b>{html.escape(s["filename"])}</b> · '
-                    f'{html.escape(s["text"][:70])}…</div>'
-                    for idx, s in enumerate(m["sources"], start=1)
-                )
-                open_attr = " open" if cited_indices else ""
-                src = (
-                    f'<details class="kk-src"{open_attr}>'
-                    f'<summary>📎 근거 {len(m["sources"])}건'
-                    f'{f" (인용 {len(cited_indices)}건)" if cited_indices else ""}</summary>'
-                    f"{items}</details>"
-                )
+            src = render_citation_inspector_html(
+                m.get("sources"),
+                m.get("citations"),
+                query=m.get("query") or last_user_query,
+                msg_id=msg_idx,
+            )
             parts.append(
                 f'<div class="kk-row bot"><div class="kk-av">🤖</div>'
                 f'<div class="kk-bub bot">{text}{files_html}{src}</div>{time_html}</div>'
@@ -636,8 +738,27 @@ elif st.session_state.page == "se":
         else:
             hits = r.json()["results"]
             if hits:
-                st.caption(f"결과 {len(hits)}건 · 키워드 주변 발췌 · 전체는 📄 문서 미리보기")
-                render_search_results(hits, q)
+                dept_options = extract_departments(hits)
+                fc1, fc2 = st.columns([2, 4])
+                selected_dept = fc1.selectbox(
+                    "🏢 부서 필터 (RBAC/ACL)",
+                    options=dept_options,
+                    index=0,
+                    key="search_dept_filter",
+                )
+                filtered_hits = filter_hits_by_department(hits, selected_dept)
+                if selected_dept != ALL_DEPARTMENTS:
+                    fc2.caption(
+                        f"필터 결과 {len(filtered_hits)}건 / 전체 {len(hits)}건 · 부서 `{selected_dept}`"
+                    )
+                else:
+                    fc2.caption(
+                        f"결과 {len(hits)}건 · 부서/ACL 권한 배지 + 키워드 주변 발췌 · 전체는 📄 문서 미리보기"
+                    )
+                if filtered_hits:
+                    render_search_results(filtered_hits, q)
+                else:
+                    st.info(f"부서 `{selected_dept}`에 해당하는 검색 결과가 없습니다.")
             else:
                 st.info("검색 결과가 없습니다. 다른 단어로 시도하거나 '🔀 스마트 검색'을 써보세요.")
 
@@ -797,6 +918,7 @@ if st.session_state.chat_open:
                             st.session_state.chat_history.append(
                                 {
                                     "role": "assistant",
+                                    "query": question,
                                     "text": done_payload.get("answer", "".join(tokens)),
                                     "sources": done_payload.get("sources", sources_payload.get("sources", [])),
                                     "files": done_payload.get("files", sources_payload.get("files", [])),
@@ -808,6 +930,7 @@ if st.session_state.chat_open:
                             st.session_state.chat_history.append(
                                 {
                                     "role": "assistant",
+                                    "query": question,
                                     "text": "".join(tokens).strip() or "응답이 비어 있습니다.",
                                     "sources": sources_payload.get("sources", []),
                                     "files": sources_payload.get("files", []),
