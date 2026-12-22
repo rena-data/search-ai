@@ -97,12 +97,17 @@ def find_duplicate(
 
 def _hit(h: dict) -> dict:
     src = h["_source"]
-    return {
+    hit = {
         "id": h["_id"],
         "score": h.get("_score"),
         "filename": src["filename"],
         "text": src["text"],
     }
+    if "department" in src:
+        hit["department"] = src["department"]
+    if "access_roles" in src:
+        hit["access_roles"] = src["access_roles"]
+    return hit
 
 
 def search_bm25(

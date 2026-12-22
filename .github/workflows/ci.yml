@@ -44,22 +44,27 @@ jobs:
   eval-retrieval:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    services:
-      elasticsearch:
-        image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
-        env:
-          discovery.type: single-node
-          xpack.security.enabled: "false"
-          ES_JAVA_OPTS: "-Xms512m -Xmx512m"
-        ports:
-          - 9200:9200
-        options: >-
-          --health-cmd "curl -sf http://localhost:9200/_cluster/health || exit 1"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 12
     steps:
       - uses: actions/checkout@v4
+
+      - name: Start Elasticsearch with analysis-nori
+        run: |
+          docker build -f docker/es.Dockerfile -t doxa-es-nori:ci .
+          docker run -d --name doxa-es-ci \
+            -p 9200:9200 \
+            -e discovery.type=single-node \
+            -e xpack.security.enabled=false \
+            -e "ES_JAVA_OPTS=-Xms512m -Xmx512m" \
+            doxa-es-nori:ci
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:9200/_cluster/health >/dev/null; then
+              echo "Elasticsearch (with analysis-nori) is ready."
+              exit 0
+            fi
+            sleep 3
+          done
+          docker logs doxa-es-ci
+          exit 1
 
       - uses: actions/setup-python@v5
         with:
@@ -82,3 +87,7 @@ jobs:
           DOXA_ES_URL: http://localhost:9200
         run: |
           python -m scripts.eval_retrieval --min-mrr 0.50 --json-out eval_report.json
+
+      - name: Stop Elasticsearch container
+        if: always()
+        run: docker rm -f doxa-es-ci || true

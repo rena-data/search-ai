@@ -102,23 +102,24 @@ def evaluate_queries(
         "negative_queries": len(neg),
         "latency": latency_percentiles(latencies),
     }
-    max_k = max(ks) if ks else 5
-    for k in ks:
+    unique_ks = list(dict.fromkeys(ks)) if ks else [5]
+    max_k = max(unique_ks)
+    for k in unique_ks:
         summary[f"recall@{k}"] = (
             round(sum(recall_at_k(r["retrieved"], r["relevant"], k) for r in pos) / len(pos), 4)
             if pos
             else 0.0
         )
-    summary[f"mrr@{max_k}"] = (
-        round(sum(mrr_at_k(r["retrieved"], r["relevant"], max_k) for r in pos) / len(pos), 4)
-        if pos
-        else 0.0
-    )
-    summary[f"ndcg@{max_k}"] = (
-        round(sum(ndcg_at_k(r["retrieved"], r["relevant"], max_k) for r in pos) / len(pos), 4)
-        if pos
-        else 0.0
-    )
+        summary[f"mrr@{k}"] = (
+            round(sum(mrr_at_k(r["retrieved"], r["relevant"], k) for r in pos) / len(pos), 4)
+            if pos
+            else 0.0
+        )
+        summary[f"ndcg@{k}"] = (
+            round(sum(ndcg_at_k(r["retrieved"], r["relevant"], k) for r in pos) / len(pos), 4)
+            if pos
+            else 0.0
+        )
 
     by_category: dict[str, dict[str, float | int]] = {}
     categories = sorted({r.get("category", "unknown") for r in pos})

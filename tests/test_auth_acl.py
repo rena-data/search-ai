@@ -235,3 +235,147 @@ def test_api_auth_enabled_enforces_401_403_and_acl_roles(monkeypatch):
     # cleanup
     assert time.time() > 0
     get_settings.cache_clear()
+
+
+def test_upload_blocks_non_admin_overwrite_of_existing_document(monkeypatch):
+    secret = "test-jwt-secret-for-upload-overwrite-guard"
+    users = {
+        "alice": {"password": "pw1", "roles": ["finance", "public"], "department": "finance"},
+        "boss": {"password": "pw2", "roles": ["admin", "public"], "department": "all"},
+    }
+    monkeypatch.setenv("DOXA_API_AUTH_ENABLED", "true")
+    monkeypatch.setenv("DOXA_JWT_SECRET", secret)
+    monkeypatch.setenv("DOXA_AUTH_USERS_JSON", json.dumps(users))
+    get_settings.cache_clear()
+
+    def _fake_fetch(filename: str, roles=None):
+        if filename == "secret.txt":
+            return [
+                {
+                    "id": "secret.txt#0",
+                    "score": None,
+                    "filename": "secret.txt",
+                    "text": "기밀 내용",
+                    "department": "hr",
+                    "access_roles": ["hr", "admin"],
+                }
+            ]
+        return []
+
+    ingested: list[str] = []
+
+    def _fake_ingest(path, filename, department=None, access_roles=None):
+        ingested.append(filename)
+        return {"filename": filename, "filetype": "txt", "chunk_count": 1}
+
+    monkeypatch.setattr(doc_svc, "fetch_document", _fake_fetch)
+    monkeypatch.setattr(doc_svc, "ingest_file", _fake_ingest)
+
+    client = TestClient(create_app())
+    alice_token = client.post("/auth/token", json={"username": "alice", "password": "pw1"}).json()[
+        "access_token"
+    ]
+    boss_token = client.post("/auth/token", json={"username": "boss", "password": "pw2"}).json()[
+        "access_token"
+    ]
+    alice_headers = {"Authorization": f"Bearer {alice_token}"}
+    boss_headers = {"Authorization": f"Bearer {boss_token}"}
+
+    # 1) 비관리자가 기존 문서 덮어쓰기 시도 → 403, ingest_file 호출 안 됨
+    resp = client.post(
+        "/upload",
+        files={"file": ("secret.txt", b"overwrite attempt", "text/plain")},
+        headers=alice_headers,
+    )
+    assert resp.status_code == 403
+    assert resp.json()["code"] == "authorization_error"
+    assert ingested == []
+
+    # 2) 비관리자가 새 파일 업로드 → 200 허용
+    resp_new = client.post(
+        "/upload",
+        files={"file": ("new.txt", b"brand new", "text/plain")},
+        headers=alice_headers,
+    )
+    assert resp_new.status_code == 200
+    assert ingested == ["new.txt"]
+
+    # 3) 관리자가 기존 문서 덮어쓰기 → 200 허용
+    resp_admin = client.post(
+        "/upload",
+        files={"file": ("secret.txt", b"admin update", "text/plain")},
+        headers=boss_headers,
+    )
+    assert resp_admin.status_code == 200
+    assert ingested == ["new.txt", "secret.txt"]
+    get_settings.cache_clear()
+
+
+def test_document_backup_and_restore_preserves_acl_metadata(monkeypatch):
+    monkeypatch.setenv("DOXA_API_AUTH_ENABLED", "false")
+    get_settings.cache_clear()
+
+    # 1) get_document(store) + GET /document/{filename}가 department/access_roles를 반환하는지 검증
+    class _DocES(_MockES):
+        def search(self, **kwargs) -> dict:
+            self.calls.append(kwargs)
+            return {
+                "hits": {
+                    "hits": [
+                        {
+                            "_id": "payroll.md#0",
+                            "_score": None,
+                            "_source": {
+                                "filename": "payroll.md",
+                                "text": "임원 급여 정책",
+                                "department": "finance",
+                                "access_roles": ["finance", "admin"],
+                            },
+                        }
+                    ]
+                }
+            }
+
+    es = _DocES()
+    monkeypatch.setattr(doc_svc, "get_client", lambda: es)
+
+    client = TestClient(create_app())
+    get_resp = client.get("/document/payroll.md")
+    assert get_resp.status_code == 200
+    doc_payload = get_resp.json()
+    assert doc_payload["department"] == "finance"
+    assert doc_payload["access_roles"] == ["finance", "admin"]
+
+    # 2) POST /restore가 원본 department/access_roles를 index_chunks까지 보존하는지 검증
+    indexed: dict = {}
+
+    class _FakeEmbedder:
+        dimension = 2
+
+        def embed(self, texts):
+            return [[0.1, 0.2] for _ in texts]
+
+    monkeypatch.setattr(doc_svc, "get_embedder", lambda: _FakeEmbedder())
+    monkeypatch.setattr(doc_svc, "create_index", lambda client, idx, dim: None)
+    monkeypatch.setattr(doc_svc, "delete_document", lambda client, idx, fn: 0)
+
+    def _fake_index_chunks(client, idx, chunks, vectors, department=None, access_roles=None, **kw):
+        indexed["department"] = department
+        indexed["access_roles"] = access_roles
+        return len(chunks)
+
+    monkeypatch.setattr(doc_svc, "index_chunks", _fake_index_chunks)
+
+    restore_resp = client.post(
+        "/restore",
+        json={
+            "filename": "payroll.md",
+            "texts": [c["text"] for c in doc_payload["chunks"]],
+            "department": doc_payload["department"],
+            "access_roles": doc_payload["access_roles"],
+        },
+    )
+    assert restore_resp.status_code == 200
+    assert indexed["department"] == "finance"
+    assert indexed["access_roles"] == ["finance", "admin"]
+    get_settings.cache_clear()

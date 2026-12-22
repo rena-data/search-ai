@@ -77,6 +77,24 @@ def test_evaluate_queries_and_markdown_report():
     assert "MRR@5" in md
 
 
+def test_evaluate_queries_small_ks_computes_mrr_and_ndcg_for_each_k():
+    records = [
+        {"category": "keyword", "relevant": ["a.md"], "retrieved": ["a.md", "b.md"], "latency_ms": 10.0},
+        {"category": "semantic", "relevant": ["b.md"], "retrieved": ["c.md", "b.md"], "latency_ms": 20.0},
+    ]
+    summary = evaluate_queries(records, ks=[1, 2])
+    assert summary["recall@1"] == 0.5
+    assert summary["recall@2"] == 1.0
+    assert summary["mrr@1"] == 0.5
+    assert summary["mrr@2"] == 0.75
+    assert summary["ndcg@1"] == 0.5
+    assert summary["ndcg@2"] == pytest.approx(round((1.0 + 1.0 / math.log2(3)) / 2, 4))
+
+    md = format_markdown_report({"hybrid_rrf": summary}, top_k=2)
+    assert "MRR@2" in md
+    assert "0.7500" in md
+
+
 def test_golden_qa_dataset_integrity():
     corpus_dir = ROOT / "eval" / "corpus"
     qa_path = ROOT / "eval" / "golden_qa.jsonl"

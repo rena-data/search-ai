@@ -29,6 +29,8 @@ class DocumentResponse(BaseModel):
     filename: str
     chunk_count: int
     chunks: list[SearchHit]
+    department: str | None = None
+    access_roles: list[str] | None = None
 
 
 class DocumentSummary(BaseModel):
@@ -50,6 +52,8 @@ class DeleteResponse(BaseModel):
 class RestoreRequest(BaseModel):
     filename: str
     texts: list[str]
+    department: str | None = None
+    access_roles: list[str] | None = None
 
 
 class FileMatch(BaseModel):

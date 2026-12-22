@@ -85,6 +85,7 @@ def search(
     size: int = 5,
     roles: list[str] | None = None,
     rerank_override: bool | None = None,
+    strict_rerank: bool = False,
 ) -> list[dict]:
     """검색. mode=bm25(키워드), dense(벡터), hybrid(키워드+의미).
 
@@ -106,7 +107,7 @@ def search(
         vector = get_embedder().embed_query(query)
         hits = search_hybrid(client, _index(), query, vector, candidates, roles=roles)
     if use_rerank:
-        return rerank(query, hits, size)  # rerank가 상위 size로 잘라 반환(빈/1개도 처리)
+        return rerank(query, hits, size, raise_on_error=strict_rerank)  # rerank가 상위 size로 잘라 반환(빈/1개도 처리)
     return hits[:size]
 
 

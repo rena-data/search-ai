@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from doxa.api.deps import effective_roles, get_current_user, require_admin
 from doxa.core.auth import Principal
 from doxa.core.config import get_settings
-from doxa.core.exceptions import NotFoundError
+from doxa.core.exceptions import AuthorizationError, NotFoundError
 from doxa.schemas.document import (
     DeleteResponse,
     DocumentListResponse,
@@ -33,7 +33,14 @@ def restore(req: RestoreRequest, user: Principal = Depends(require_admin)) -> Up
     `filename`과 청크 `texts` 배열을 보내면 재임베딩 후 검색 가능 상태로 되돌립니다.
     (화면의 '삭제 복구' 버튼이 이 API를 사용합니다.)
     """
-    return UploadResponse(**svc.restore_document(req.filename, req.texts))
+    return UploadResponse(
+        **svc.restore_document(
+            req.filename,
+            req.texts,
+            department=req.department,
+            access_roles=req.access_roles,
+        )
+    )
 
 
 @router.get("/documents", response_model=DocumentListResponse, summary="색인된 문서 목록")
@@ -65,9 +72,14 @@ def upload(
     (파싱·임베딩은 무거운 작업이라 FastAPI 스레드풀에서 실행됩니다.)
     """
     filename = file.filename or "unknown"
-    max_mb = get_settings().max_upload_mb
+    settings = get_settings()
+    max_mb = settings.max_upload_mb
     if (file.size or 0) > max_mb * 1024 * 1024:  # Starlette가 집계한 크기로 무거운 처리 전에 거절(OOM 방지)
         raise HTTPException(status_code=413, detail=f"파일이 너무 큽니다(최대 {max_mb}MB).")
+    if settings.api_auth_enabled and not user.is_admin:
+        existing = svc.fetch_document(filename, roles=None)
+        if existing:
+            raise AuthorizationError("기존 문서를 덮어쓸 권한이 없습니다.")
     parsed_roles = (
         [r.strip() for r in access_roles.split(",") if r.strip()]
         if access_roles is not None and access_roles.strip()
@@ -101,10 +113,13 @@ def get_document(filename: str, user: Principal = Depends(get_current_user)) -> 
     chunks = svc.fetch_document(filename, roles=effective_roles(user))
     if not chunks:
         raise NotFoundError(f"문서를 찾을 수 없습니다: {filename}")
+    first = chunks[0]
     return DocumentResponse(
         filename=filename,
         chunk_count=len(chunks),
         chunks=[SearchHit(**c) for c in chunks],
+        department=first.get("department"),
+        access_roles=first.get("access_roles"),
     )
 
 

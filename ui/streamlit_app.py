@@ -251,9 +251,14 @@ def _restore_dialog() -> None:
         c1, c2 = st.columns([5, 1])
         c1.write(f"📄 {t['filename']}  ·  {len(t['texts'])}청크")
         if c2.button("↩️ 복구", key=f"rst_{i}", use_container_width=True):
+            payload: dict = {"filename": t["filename"], "texts": t["texts"]}
+            if t.get("department") is not None:
+                payload["department"] = t["department"]
+            if t.get("access_roles") is not None:
+                payload["access_roles"] = t["access_roles"]
             r = requests.post(
                 f"{API}/restore",
-                json={"filename": t["filename"], "texts": t["texts"]},
+                json=payload,
                 headers=_api_headers(),
             )
             if r.ok:
@@ -668,9 +673,17 @@ elif st.session_state.page == "do":
                         )
                         backed_up = pr.ok
                         if backed_up:
-                            texts = [c["text"] for c in pr.json()["chunks"]]
+                            doc_data = pr.json()
+                            texts = [c["text"] for c in doc_data["chunks"]]
                             st.session_state.trash = (
-                                [{"filename": d["filename"], "texts": texts}]
+                                [
+                                    {
+                                        "filename": d["filename"],
+                                        "texts": texts,
+                                        "department": doc_data.get("department"),
+                                        "access_roles": doc_data.get("access_roles"),
+                                    }
+                                ]
                                 + st.session_state.get("trash", [])
                             )[:10]
                         requests.delete(
@@ -739,6 +752,7 @@ if st.session_state.chat_open:
         # 2) 대기 중인 질문이 있으면 SSE 스트리밍(/ask/stream)으로 답을 받아 붙인다
         if st.session_state.chat_pending:
             question = st.session_state.chat_pending
+            stream_placeholder = st.empty()
             try:
                 with requests.get(
                     f"{API}/ask/stream",
@@ -768,6 +782,9 @@ if st.session_state.chat_open:
                                     sources_payload = payload
                                 elif ev_name == "token":
                                     tokens.append(payload.get("delta", ""))
+                                    stream_placeholder.markdown(
+                                        f"**🤖 응답 생성 중…**\n\n{''.join(tokens)}▌"
+                                    )
                                 elif ev_name == "done":
                                     done_payload = payload
                                 elif ev_name == "error":
@@ -810,5 +827,7 @@ if st.session_state.chat_open:
                 st.session_state.chat_history.append(
                     {"role": "assistant", "text": f"⚠️ 연결 실패: {exc}", "ts": datetime.now()}
                 )
+            finally:
+                stream_placeholder.empty()
             st.session_state.chat_pending = None
             st.rerun()

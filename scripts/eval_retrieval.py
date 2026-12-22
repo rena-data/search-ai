@@ -87,6 +87,7 @@ def run_benchmark(
                 mode=search_mode,
                 size=top_k,
                 rerank_override=rerank_flag,
+                strict_rerank=rerank_flag,
             )
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             records.append(
@@ -98,7 +99,9 @@ def run_benchmark(
                     "latency_ms": elapsed_ms,
                 }
             )
-        results_by_mode[eval_mode] = evaluate_queries(records, ks=(1, 3, top_k))
+        results_by_mode[eval_mode] = evaluate_queries(
+            records, ks=tuple(dict.fromkeys((1, 3, top_k)))
+        )
     return results_by_mode
 
 
