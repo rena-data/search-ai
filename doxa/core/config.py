@@ -68,9 +68,11 @@ class Settings(BaseSettings):
     oidc_audience: str = ""
     oidc_jwks_url: str = ""
     oidc_jwks_ttl_seconds: int = 300
+    oidc_min_refresh_interval_seconds: float = 30.0
     oidc_roles_claim: str = "roles"
     oidc_department_claim: str = "department"
     oidc_username_claim: str = "preferred_username"
+    oidc_default_roles: list[str] = Field(default_factory=lambda: ["public"])
 
 
 @lru_cache

@@ -168,10 +168,11 @@ class OIDCVerifier:
         audience: str = "",
         jwks_url: str = "",
         jwks_ttl_seconds: int = 300,
+        min_refresh_interval_seconds: float = 30.0,
         roles_claim: str = "roles",
         department_claim: str = "department",
         username_claim: str = "preferred_username",
-        default_roles: tuple[str, ...] = ("public",),
+        default_roles: tuple[str, ...] | None = None,
         clock_skew_seconds: int = 30,
         jwks_fetcher: Callable[[str], dict[str, Any]] | None = None,
         static_jwks: dict[str, Any] | None = None,
@@ -181,10 +182,11 @@ class OIDCVerifier:
         self.audience = audience.strip()
         self.jwks_url = jwks_url.strip()
         self.jwks_ttl_seconds = max(1, int(jwks_ttl_seconds))
+        self.min_refresh_interval_seconds = max(0.0, float(min_refresh_interval_seconds))
         self.roles_claim = roles_claim
         self.department_claim = department_claim
         self.username_claim = username_claim
-        self.default_roles = tuple(default_roles) if default_roles else ("public",)
+        self.default_roles = ("public",) if default_roles is None else tuple(default_roles)
         self.clock_skew_seconds = max(0, int(clock_skew_seconds))
 
         self._fetcher = jwks_fetcher or _default_jwks_fetcher
@@ -194,12 +196,14 @@ class OIDCVerifier:
         self._lock = threading.Lock()
         self._cached_jwks: dict[str, Any] | None = None
         self._cached_at: float = 0.0
+        self._last_forced_refresh_at: float | None = None
 
     def invalidate_cache(self) -> None:
         """캐시된 JWKS 문서를 즉시 무효화한다."""
         with self._lock:
             self._cached_jwks = None
             self._cached_at = 0.0
+            self._last_forced_refresh_at = None
 
     def get_jwks(self, *, force_refresh: bool = False) -> dict[str, Any]:
         """TTL 캐시에서 JWKS를 반환하거나 만료 시 새로 조회한다."""
@@ -261,10 +265,19 @@ class OIDCVerifier:
         jwks = self.get_jwks(force_refresh=False)
         candidates = self._select_candidate_keys(jwks, alg=alg, kid=kid)
 
-        # 키 로테이션 대응: kid 미일치 시 원격 JWKS를 1회 강제 갱신해 재시도
+        # 키 로테이션 대응: kid 미일치 시 쿨다운(min_refresh_interval_seconds) 내에서만 강제 갱신 허용
         if not candidates and kid is not None and self._static_jwks is None:
-            jwks = self.get_jwks(force_refresh=True)
-            candidates = self._select_candidate_keys(jwks, alg=alg, kid=kid)
+            now = self._time_fn()
+            with self._lock:
+                can_force_refresh = (
+                    self._last_forced_refresh_at is None
+                    or (now - self._last_forced_refresh_at) >= self.min_refresh_interval_seconds
+                )
+                if can_force_refresh:
+                    self._last_forced_refresh_at = now
+            if can_force_refresh:
+                jwks = self.get_jwks(force_refresh=True)
+                candidates = self._select_candidate_keys(jwks, alg=alg, kid=kid)
 
         if not candidates:
             raise AuthenticationError("토큰의 서명 키(kid/alg)와 일치하는 JWK를 찾을 수 없습니다.")
@@ -344,8 +357,12 @@ class OIDCVerifier:
             raise AuthenticationError("OIDC JWT 구조가 올바르지 않습니다.")
 
         alg = header.get("alg")
-        if alg not in _SUPPORTED_ALGS:
+        if not isinstance(alg, str) or alg not in _SUPPORTED_ALGS:
             raise AuthenticationError(f"지원하지 않는 OIDC JWT 알고리즘입니다: {alg}")
+
+        typ = header.get("typ")
+        if typ is not None and not isinstance(typ, str):
+            raise AuthenticationError("OIDC JWT typ 헤더가 올바르지 않습니다.")
 
         kid = header.get("kid")
         if kid is not None and not isinstance(kid, str):
@@ -379,10 +396,11 @@ def get_oidc_verifier(settings: Settings) -> OIDCVerifier:
         settings.oidc_audience,
         settings.oidc_jwks_url,
         settings.oidc_jwks_ttl_seconds,
+        settings.oidc_min_refresh_interval_seconds,
         settings.oidc_roles_claim,
         settings.oidc_department_claim,
         settings.oidc_username_claim,
-        tuple(settings.default_access_roles),
+        tuple(settings.oidc_default_roles),
     )
     with _verifier_lock:
         if _cached_verifier is None or _cached_verifier_key != key:
@@ -391,10 +409,11 @@ def get_oidc_verifier(settings: Settings) -> OIDCVerifier:
                 audience=settings.oidc_audience,
                 jwks_url=settings.oidc_jwks_url,
                 jwks_ttl_seconds=settings.oidc_jwks_ttl_seconds,
+                min_refresh_interval_seconds=settings.oidc_min_refresh_interval_seconds,
                 roles_claim=settings.oidc_roles_claim,
                 department_claim=settings.oidc_department_claim,
                 username_claim=settings.oidc_username_claim,
-                default_roles=tuple(settings.default_access_roles),
+                default_roles=tuple(settings.oidc_default_roles),
             )
             _cached_verifier_key = key
         return _cached_verifier

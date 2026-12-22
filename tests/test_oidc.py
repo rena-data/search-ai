@@ -21,6 +21,7 @@ from doxa.api.oidc import (
     _SHA256_DIGEST_INFO_PREFIX,
     OIDCVerifier,
     clear_oidc_verifier_cache,
+    get_oidc_verifier,
 )
 from doxa.core.auth import Principal, create_access_token
 from doxa.core.config import get_settings
@@ -390,3 +391,117 @@ def test_fastapi_oidc_integration_alongside_local_jwt_and_api_key(monkeypatch, r
 
     get_settings.cache_clear()
     clear_oidc_verifier_cache()
+
+
+def test_oidc_default_roles_isolated_from_document_acl_defaults(monkeypatch, rsa_keys):
+    """P1 회귀 테스트: DOXA_DEFAULT_ACCESS_ROLES가 제한 역할이어도 OIDC 폴백 역할에 누수되지 않는다."""
+    key1, _ = rsa_keys
+    now = int(time.time())
+
+    monkeypatch.setenv("DOXA_DEFAULT_ACCESS_ROLES", '["finance","admin"]')
+    monkeypatch.setenv("DOXA_OIDC_DEFAULT_ROLES", '["public"]')
+    monkeypatch.setenv("DOXA_OIDC_ISSUER", "https://idp.example.com")
+    monkeypatch.setenv("DOXA_OIDC_AUDIENCE", "doxa-api")
+    monkeypatch.setenv("DOXA_OIDC_JWKS_URL", "https://idp.example.com/jwks.json")
+    get_settings.cache_clear()
+    clear_oidc_verifier_cache()
+
+    verifier = get_oidc_verifier(get_settings())
+    assert verifier.default_roles == ("public",)
+
+    # 빈 폴백 역할([])도 강제로 public으로 승격되지 않고 fail-closed 유지
+    monkeypatch.setenv("DOXA_OIDC_DEFAULT_ROLES", "[]")
+    get_settings.cache_clear()
+    clear_oidc_verifier_cache()
+    strict_verifier = get_oidc_verifier(get_settings())
+    assert strict_verifier.default_roles == ()
+    strict_verifier._static_jwks = {"keys": [_rsa_jwk(key1, kid="k1")]}
+
+    tok = _sign_rs256_jwt(
+        {"alg": "RS256", "kid": "k1"},
+        {"iss": "https://idp.example.com", "aud": "doxa-api", "sub": "no-roles-user", "exp": now + 60},
+        key1,
+    )
+    principal = strict_verifier.verify_token(tok)
+    assert principal.roles == ()
+    assert not principal.is_admin
+
+    get_settings.cache_clear()
+    clear_oidc_verifier_cache()
+
+
+def test_oidc_unknown_kid_forced_refresh_respects_cooldown(rsa_keys):
+    """P2 회귀 테스트: 알 수 없는 kid 반복 요청이 쿨다운을 우회해 원격 JWKS를 과도 호출하지 않는다."""
+    key1, _ = rsa_keys
+    clock = {"now": 5000.0}
+    fetch_count = {"n": 0}
+
+    def _fetcher(url: str) -> dict:
+        fetch_count["n"] += 1
+        return {"keys": [_rsa_jwk(key1, kid="k1")]}
+
+    verifier = OIDCVerifier(
+        issuer="https://idp.example.com",
+        audience="doxa-api",
+        jwks_url="https://idp.example.com/jwks.json",
+        jwks_ttl_seconds=300,
+        min_refresh_interval_seconds=30.0,
+        jwks_fetcher=_fetcher,
+        time_fn=lambda: clock["now"],
+    )
+
+    valid_tok = _sign_rs256_jwt(
+        {"alg": "RS256", "kid": "k1"},
+        {"iss": "https://idp.example.com", "aud": "doxa-api", "sub": "u1", "exp": 6000},
+        key1,
+    )
+    assert verifier.verify_token(valid_tok).username == "u1"
+    assert fetch_count["n"] == 1
+
+    unknown_tok = _sign_rs256_jwt(
+        {"alg": "RS256", "kid": "unknown-kid"},
+        {"iss": "https://idp.example.com", "aud": "doxa-api", "sub": "u1", "exp": 6000},
+        key1,
+    )
+    # 첫 알 수 없는 kid → 키 로테이션 대응으로 1회 강제 갱신
+    clock["now"] = 5005.0
+    with pytest.raises(AuthenticationError):
+        verifier.verify_token(unknown_tok)
+    assert fetch_count["n"] == 2
+
+    # 쿨다운(30초) 내 반복 알 수 없는 kid → 원격 JWKS 추가 호출 없음
+    for dt in (5006.0, 5010.0, 5025.0, 5034.9):
+        clock["now"] = dt
+        with pytest.raises(AuthenticationError):
+            verifier.verify_token(unknown_tok)
+    assert fetch_count["n"] == 2
+
+    # 쿨다운 경과 후에는 다시 1회 강제 갱신 허용
+    clock["now"] = 5035.0
+    with pytest.raises(AuthenticationError):
+        verifier.verify_token(unknown_tok)
+    assert fetch_count["n"] == 3
+
+
+@pytest.mark.parametrize(
+    "bad_header",
+    [
+        {"alg": ["RS256"], "kid": "k1"},
+        {"alg": {"name": "RS256"}, "kid": "k1"},
+        {"alg": 256, "kid": "k1"},
+        {"alg": "RS256", "typ": ["JWT"], "kid": "k1"},
+        {"alg": "RS256", "kid": ["k1"]},
+    ],
+)
+def test_oidc_rejects_non_string_header_fields_cleanly(rsa_keys, bad_header):
+    """P2 회귀 테스트: alg/typ/kid에 리스트·딕셔너리 등 비문자열이 와도 TypeError 대신 AuthenticationError."""
+    key1, _ = rsa_keys
+    verifier = OIDCVerifier(static_jwks={"keys": [_rsa_jwk(key1, kid="k1")]})
+    payload = {"sub": "u1", "exp": int(time.time()) + 60}
+    raw_token = (
+        f"{_b64url(json.dumps(bad_header).encode())}."
+        f"{_b64url(json.dumps(payload).encode())}."
+        f"{_b64url(b'fake-sig')}"
+    )
+    with pytest.raises(AuthenticationError):
+        verifier.verify_token(raw_token)
