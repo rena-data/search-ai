@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import Depends, Header
 
+from doxa.api.oidc import get_oidc_verifier, is_oidc_configured, peek_jwt_header
 from doxa.core.auth import Principal, decode_access_token, verify_api_key
 from doxa.core.config import get_settings
 from doxa.core.exceptions import AuthenticationError, AuthorizationError
@@ -33,6 +34,19 @@ def get_current_user(
         token = authorization[7:].strip()
         if not token:
             raise AuthenticationError("Bearer 토큰이 비어 있습니다.")
+        if is_oidc_configured(settings):
+            header = peek_jwt_header(token)
+            use_oidc = (
+                not settings.jwt_secret
+                or header.get("alg") == "RS256"
+                or "kid" in header
+            )
+            if use_oidc:
+                return get_oidc_verifier(settings).verify_token(token)
+            try:
+                return decode_access_token(token, settings.jwt_secret)
+            except AuthenticationError:
+                return get_oidc_verifier(settings).verify_token(token)
         return decode_access_token(token, settings.jwt_secret)
 
     raise AuthenticationError("인증이 필요합니다. X-API-Key 또는 Bearer 토큰을 제공하세요.")
