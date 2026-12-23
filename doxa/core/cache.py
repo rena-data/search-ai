@@ -41,6 +41,13 @@ class TTLCache:
         self._misses = 0
         self._evictions = 0
         self._invalidations = 0
+        self._generation = 0
+
+    @property
+    def generation(self) -> int:
+        """무효화 시 단조 증가하는 세대 번호(in-flight stale write 방지용)."""
+        with self._lock:
+            return self._generation
 
     def _prune_expired_locked(self, now: float) -> int:
         expired = [k for k, (exp, _) in self._store.items() if now >= exp]
@@ -64,32 +71,47 @@ class TTLCache:
             self._hits += 1
             return copy.deepcopy(value)
 
-    def set(self, key: Hashable, value: Any, ttl_seconds: float | None = None) -> None:
-        """값을 저장한다. 용량 초과 시 만료 항목을 먼저 비우고 가장 오래 미사용(LRU) 항목을 제거한다."""
+    def set(
+        self,
+        key: Hashable,
+        value: Any,
+        ttl_seconds: float | None = None,
+        *,
+        expected_generation: int | None = None,
+    ) -> bool:
+        """값을 저장한다. 용량 초과 시 만료 항목을 먼저 비우고 가장 오래 미사용(LRU) 항목을 제거한다.
+
+        ``expected_generation`` 이 지정된 경우 현재 세대(``generation``)와 다르면
+        무효화 이전의 오래된(stale) 쓰기로 간주해 저장하지 않고 ``False`` 를 반환한다.
+        """
         ttl = self._ttl_seconds if ttl_seconds is None else float(ttl_seconds)
         if ttl < 0:
             raise ValueError("ttl_seconds must be >= 0")
         if self._max_size <= 0 or ttl == 0:
-            return
+            return False
         with self._lock:
+            if expected_generation is not None and expected_generation != self._generation:
+                return False
             now = self._clock()
             expires_at = now + ttl
             payload = copy.deepcopy(value)
             if key in self._store:
                 self._store[key] = (expires_at, payload)
                 self._store.move_to_end(key)
-                return
+                return True
             if len(self._store) >= self._max_size:
                 self._prune_expired_locked(now)
             while len(self._store) >= self._max_size:
                 self._store.popitem(last=False)
                 self._evictions += 1
             self._store[key] = (expires_at, payload)
+            return True
 
     def invalidate(self, key: Hashable | None = None) -> int:
         """특정 키 또는 전체 캐시(``key=None``)를 무효화하고 제거된 항목 수를 반환한다."""
         with self._lock:
             self._invalidations += 1
+            self._generation += 1
             if key is None:
                 removed = len(self._store)
                 self._store.clear()
@@ -97,7 +119,7 @@ class TTLCache:
             return 1 if self._store.pop(key, None) is not None else 0
 
     def stats(self) -> dict[str, Any]:
-        """현재 캐시 크기와 hit/miss/eviction/invalidation 통계를 반환한다."""
+        """현재 캐시 크기와 hit/miss/eviction/invalidation/generation 통계를 반환한다."""
         with self._lock:
             self._prune_expired_locked(self._clock())
             total = self._hits + self._misses
@@ -109,6 +131,7 @@ class TTLCache:
                 "misses": self._misses,
                 "evictions": self._evictions,
                 "invalidations": self._invalidations,
+                "generation": self._generation,
                 "hit_rate": round(self._hits / total, 4) if total else 0.0,
             }
 
@@ -133,9 +156,13 @@ def normalize_query(query: str) -> str:
 
 
 def principal_acl_tuple(principal: Principal) -> tuple[str, tuple[str, ...]]:
-    """주체(Principal)의 ACL 격리 튜플 ``(department, tuple(sorted(roles)))`` 를 생성한다."""
-    dept = (principal.department or "").strip().lower()
-    roles = tuple(sorted({str(r).strip().lower() for r in principal.roles if str(r).strip()}))
+    """주체(Principal)의 ACL 격리 튜플 ``(department, tuple(sorted(roles)))`` 를 생성한다.
+
+    역할·부서 문자열의 대소문자와 공백을 정규화하지 않고 원형 그대로 보존하여,
+    대소문자·공백만 다른 별개 ACL 주체 간 캐시 충돌을 방지한다.
+    """
+    dept = str(principal.department)
+    roles = tuple(sorted({str(r) for r in principal.roles}))
     return (dept, roles)
 
 

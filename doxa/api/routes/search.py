@@ -40,16 +40,19 @@ def search(
     - 문장으로 된 '답'이 필요하면 대신 **/ask** 를 쓰세요.
     """
     settings = get_settings()
+    cache = get_query_cache()
     cache_key = make_query_cache_key(q, mode, user, size=size, endpoint="search")
+    cache_gen: int | None = None
     if settings.query_cache_enabled:
-        cached = get_query_cache().get(cache_key)
+        cache_gen = cache.generation
+        cached = cache.get(cache_key)
         if cached is not None:
             return SearchResponse(**cached)
 
     results = svc.search(q, mode=mode, size=size, roles=effective_roles(user))
     response = SearchResponse(query=q, mode=mode, results=[SearchHit(**r) for r in results])
     if settings.query_cache_enabled:
-        get_query_cache().set(cache_key, response.model_dump())
+        cache.set(cache_key, response.model_dump(), expected_generation=cache_gen)
     return response
 
 
@@ -69,9 +72,12 @@ def ask(
     - Ollama(로컬 LLM)가 꺼져 있으면 502를 반환합니다.
     """
     settings = get_settings()
+    cache = get_query_cache()
     cache_key = make_query_cache_key(q, "ask", user, size=size, endpoint="ask")
+    cache_gen: int | None = None
     if settings.query_cache_enabled:
-        cached = get_query_cache().get(cache_key)
+        cache_gen = cache.generation
+        cached = cache.get(cache_key)
         if cached is not None:
             return AskResponse(**cached)
 
@@ -84,7 +90,7 @@ def ask(
         citations=[Citation(**c) for c in result.get("citations", [])],
     )
     if settings.query_cache_enabled:
-        get_query_cache().set(cache_key, response.model_dump())
+        cache.set(cache_key, response.model_dump(), expected_generation=cache_gen)
     return response
 
 

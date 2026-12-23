@@ -14,6 +14,7 @@ from doxa.core.auth import Principal
 from doxa.core.cache import (
     TTLCache,
     get_query_cache,
+    invalidate_query_cache,
     make_query_cache_key,
     normalize_query,
     principal_acl_tuple,
@@ -135,24 +136,117 @@ def test_query_cache_key_normalization_and_acl_isolation():
     nfc = unicodedata.normalize("NFC", "매출 보고서")
     assert normalize_query(f"  {nfd}   Q3  ") == normalize_query(f"{nfc} q3")
 
-    fin_a = Principal(username="alice", roles=("public", "finance"), department="Finance")
+    fin_a = Principal(username="alice", roles=("public", "finance"), department="finance")
     fin_b = Principal(username="bob", roles=("finance", "public"), department="finance")
+    fin_upper_dept = Principal(username="dave", roles=("finance", "public"), department="Finance")
+    fin_upper_role = Principal(username="erin", roles=("Finance", "public"), department="finance")
+    fin_spaced_role = Principal(username="frank", roles=(" finance ", "public"), department="finance")
     hr_user = Principal(username="carol", roles=("hr", "public"), department="hr")
     fin_admin = Principal(username="boss", roles=("admin", "finance", "public"), department="finance")
 
     assert principal_acl_tuple(fin_a) == ("finance", ("finance", "public"))
     assert principal_acl_tuple(fin_a) == principal_acl_tuple(fin_b)
+    # 대소문자 또는 공백이 다른 부서/역할은 별개의 ACL 주체로 엄격 격리
+    assert principal_acl_tuple(fin_a) != principal_acl_tuple(fin_upper_dept)
+    assert principal_acl_tuple(fin_a) != principal_acl_tuple(fin_upper_role)
+    assert principal_acl_tuple(fin_a) != principal_acl_tuple(fin_spaced_role)
 
     k_fin_a = make_query_cache_key("  매출  어때? ", "hybrid", fin_a, size=5, endpoint="search")
     k_fin_b = make_query_cache_key("매출 어때?", "HYBRID", fin_b, size=5, endpoint="search")
+    k_upper_dept = make_query_cache_key("매출 어때?", "hybrid", fin_upper_dept, size=5, endpoint="search")
+    k_upper_role = make_query_cache_key("매출 어때?", "hybrid", fin_upper_role, size=5, endpoint="search")
+    k_spaced_role = make_query_cache_key("매출 어때?", "hybrid", fin_spaced_role, size=5, endpoint="search")
     k_hr = make_query_cache_key("매출 어때?", "hybrid", hr_user, size=5, endpoint="search")
     k_admin = make_query_cache_key("매출 어때?", "hybrid", fin_admin, size=5, endpoint="search")
     k_bm25 = make_query_cache_key("매출 어때?", "bm25", fin_a, size=5, endpoint="search")
 
     assert k_fin_a == k_fin_b
+    assert k_fin_a != k_upper_dept
+    assert k_fin_a != k_upper_role
+    assert k_fin_a != k_spaced_role
     assert k_fin_a != k_hr
     assert k_fin_a != k_admin
     assert k_fin_a != k_bm25
+
+
+def test_ttl_cache_rejects_stale_write_after_invalidation():
+    clock = _FakeClock()
+    cache = TTLCache(max_size=8, ttl_seconds=60.0, clock=clock)
+
+    gen0 = cache.generation
+    assert gen0 == 0
+    assert cache.set("k1", {"v": "fresh"}, expected_generation=gen0) is True
+
+    # 무효화 발생 → 세대 증가
+    cache.invalidate()
+    assert cache.generation == gen0 + 1
+
+    # 무효화 이전 세대(gen0)로 시도한 in-flight 쓰기는 거부되어야 함
+    assert cache.set("k1", {"v": "stale"}, expected_generation=gen0) is False
+    assert cache.get("k1") is None
+
+    # 최신 세대로 쓴 값은 정상 저장
+    gen1 = cache.generation
+    assert cache.set("k1", {"v": "new"}, expected_generation=gen1) is True
+    assert cache.get("k1") == {"v": "new"}
+    assert cache.stats()["generation"] == gen1
+
+
+def test_inflight_search_and_ask_do_not_repopulate_cache_after_invalidation(monkeypatch):
+    monkeypatch.setenv("DOXA_API_AUTH_ENABLED", "false")
+    monkeypatch.setenv("DOXA_QUERY_CACHE_ENABLED", "true")
+    get_settings.cache_clear()
+
+    search_calls = {"n": 0}
+    ask_calls = {"n": 0}
+
+    def _stale_then_fresh_search(q: str, mode: str = "hybrid", size: int = 5, roles=None):
+        search_calls["n"] += 1
+        if search_calls["n"] == 1:
+            # 1차 검색 실행 도중 문서 변경으로 캐시 무효화가 발생했다고 가정
+            invalidate_query_cache()
+            return [{"id": "old#0", "score": 0.5, "filename": "old.md", "text": "오래된 결과"}]
+        return [{"id": "new#0", "score": 0.9, "filename": "new.md", "text": "최신 결과"}]
+
+    def _stale_then_fresh_ask(q: str, size: int = 5, roles=None):
+        ask_calls["n"] += 1
+        if ask_calls["n"] == 1:
+            invalidate_query_cache()
+            return {"question": q, "answer": "오래된 답변", "files": [], "sources": [], "citations": []}
+        return {"question": q, "answer": "최신 답변", "files": [], "sources": [], "citations": []}
+
+    monkeypatch.setattr(doc_svc, "search", _stale_then_fresh_search)
+    monkeypatch.setattr(rag_svc, "answer", _stale_then_fresh_ask)
+
+    client = TestClient(create_app())
+
+    # 1차 /search는 오래된 결과를 반환하지만, 실행 중 무효화되었으므로 캐시에 저장되면 안 됨
+    s1 = client.get("/search", params={"q": "정책"})
+    assert s1.status_code == 200
+    assert s1.json()["results"][0]["filename"] == "old.md"
+
+    # 2차 /search는 캐시 미스 → 최신 결과 조회 후 캐시됨
+    s2 = client.get("/search", params={"q": "정책"})
+    assert s2.status_code == 200
+    assert s2.json()["results"][0]["filename"] == "new.md"
+    assert search_calls["n"] == 2
+
+    # 3차 /search는 최신 결과가 캐시 히트
+    s3 = client.get("/search", params={"q": "정책"})
+    assert s3.json()["results"][0]["filename"] == "new.md"
+    assert search_calls["n"] == 2
+
+    # /ask도 동일하게 in-flight stale write가 캐시를 오염시키지 않아야 함
+    a1 = client.get("/ask", params={"q": "정책 요약"})
+    assert a1.json()["answer"] == "오래된 답변"
+    a2 = client.get("/ask", params={"q": "정책 요약"})
+    assert a2.json()["answer"] == "최신 답변"
+    assert ask_calls["n"] == 2
+    a3 = client.get("/ask", params={"q": "정책 요약"})
+    assert a3.json()["answer"] == "최신 답변"
+    assert ask_calls["n"] == 2
+
+    get_settings.cache_clear()
 
 
 def test_api_search_and_ask_cache_acl_isolation_and_invalidation(monkeypatch):
