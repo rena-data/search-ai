@@ -28,14 +28,18 @@ import streamlit.components.v1 as components
 try:
     from ui.helpers import (
         ALL_DEPARTMENTS,
+        ALL_FORMATS,
+        UNKNOWN_FORMAT,
         benchmark_rows,
         extract_departments,
-        filter_hits_by_department,
+        extract_formats,
+        filter_hits,
         format_score,
         linkify_citations_html,
         load_benchmark_report,
         render_acl_badges_html,
         render_citation_inspector_html,
+        render_filter_chip_bar_html,
         snippet,
         summarize_benchmark_tradeoff,
         text_block_html,
@@ -43,14 +47,18 @@ try:
 except ImportError:
     from helpers import (  # type: ignore[no-redef]
         ALL_DEPARTMENTS,
+        ALL_FORMATS,
+        UNKNOWN_FORMAT,
         benchmark_rows,
         extract_departments,
-        filter_hits_by_department,
+        extract_formats,
+        filter_hits,
         format_score,
         linkify_citations_html,
         load_benchmark_report,
         render_acl_badges_html,
         render_citation_inspector_html,
+        render_filter_chip_bar_html,
         snippet,
         summarize_benchmark_tradeoff,
         text_block_html,
@@ -196,6 +204,13 @@ st.markdown(
     .doxa-badge.dept.muted{ background:rgba(128,128,128,.1); color:rgba(128,128,128,.9); border-color:rgba(128,128,128,.25); }
     .doxa-badge.role{ background:rgba(217,119,6,.12); color:#b45309; border:1px solid rgba(217,119,6,.3); }
     .doxa-badge.role.public{ background:rgba(16,185,129,.12); color:#047857; border:1px solid rgba(16,185,129,.3); }
+    /* 컴팩트 검색 필터 칩 바 (형식 + 부서 + 결과 수) */
+    .doxa-filter-bar{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:4px 0 12px;
+        padding:6px 10px; border-radius:10px; background:rgba(128,128,128,.06); border:1px solid rgba(128,128,128,.18); }
+    .doxa-fchip{ display:inline-flex; align-items:center; gap:4px; padding:2px 10px; border-radius:999px;
+        font-size:12px; font-weight:600; background:rgba(128,128,128,.1); border:1px solid rgba(128,128,128,.22); }
+    .doxa-fchip.active{ background:rgba(79,70,229,.14); color:#4f46e5; border-color:rgba(79,70,229,.38); }
+    .doxa-fchip.count{ margin-left:auto; background:rgba(16,185,129,.12); color:#047857; border-color:rgba(16,185,129,.3); }
     @media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important; } }
     </style>
     """,
@@ -507,10 +522,15 @@ body{display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystem
 .kk-si b{color:#111;}
 .kk-cite{display:inline-block;background:#e0f2fe;color:#0369a1;font-weight:700;font-size:11px;padding:0 5px;border-radius:999px;margin:0 1px;vertical-align:baseline;text-decoration:none;cursor:pointer;}
 .kk-cite:hover{background:#bae6fd;}
+.kk-cite-jumpbar{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;}
+.kk-cite-chip{font-size:10.5px;padding:2px 7px;background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kk-cite-chip.cited{background:#fef3c7;color:#92400e;border-color:#f59e0b;}
+.kk-cite-chip:hover{background:#e0f2fe;border-color:#0284c7;color:#0369a1;}
 .kk-cite-list{display:flex;flex-direction:column;gap:6px;margin-top:6px;}
-.kk-cite-card{border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;padding:4px 7px;transition:box-shadow .2s,border-color .2s;}
+.kk-cite-card{border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;padding:4px 7px;transition:box-shadow .2s,border-color .2s,background-color .2s;}
 .kk-cite-card.cited{background:#fffbeb;border-color:#f59e0b;border-left:3px solid #f59e0b;}
-.kk-cite-card.flash{box-shadow:0 0 0 2px #0284c7;}
+.kk-cite-card.active{border-color:#0284c7;background:#f0f9ff;box-shadow:0 0 0 2px rgba(2,132,199,.35);}
+.kk-cite-card.flash{box-shadow:0 0 0 3px #0284c7;}
 .kk-cite-card summary{cursor:pointer;display:flex;align-items:center;gap:4px;flex-wrap:wrap;list-style:none;font-size:11.5px;color:#1e293b;}
 .kk-cite-card summary::-webkit-details-marker{display:none;}
 .kk-cite-fn{font-weight:700;color:#0f172a;word-break:break-all;}
@@ -542,8 +562,15 @@ _CHAT_SCROLL = """<script>
     if(!card) return;
     var outer=card.closest('details.kk-src');
     if(outer) outer.open=true;
+    var list=card.closest('.kk-cite-list');
+    if(list){
+      list.querySelectorAll('.kk-cite-card.active').forEach(function(el){ el.classList.remove('active'); });
+    }
     card.open=true;
+    card.classList.add('active');
     card.scrollIntoView({behavior:'smooth', block:'nearest'});
+    var sum=card.querySelector('summary');
+    if(sum && sum.focus) sum.focus({preventScroll:true});
     card.classList.add('flash');
     setTimeout(function(){ card.classList.remove('flash'); }, 900);
   });
@@ -738,27 +765,60 @@ elif st.session_state.page == "se":
         else:
             hits = r.json()["results"]
             if hits:
+                fmt_options = extract_formats(hits)
                 dept_options = extract_departments(hits)
-                fc1, fc2 = st.columns([2, 4])
-                selected_dept = fc1.selectbox(
-                    "🏢 부서 필터 (RBAC/ACL)",
-                    options=dept_options,
-                    index=0,
-                    key="search_dept_filter",
+                fc1, fc2 = st.columns([1, 1])
+                with fc1:
+                    if hasattr(st, "pills"):
+                        selected_fmt = st.pills(
+                            "🗂️ 파일 형식",
+                            options=fmt_options,
+                            default=ALL_FORMATS,
+                            format_func=lambda x: x if x in (ALL_FORMATS, UNKNOWN_FORMAT) else f".{x.upper()}",
+                            key="search_format_filter",
+                        ) or ALL_FORMATS
+                    else:
+                        selected_fmt = st.selectbox(
+                            "🗂️ 파일 형식",
+                            options=fmt_options,
+                            index=0,
+                            key="search_format_filter",
+                        )
+                with fc2:
+                    if hasattr(st, "pills"):
+                        selected_dept = st.pills(
+                            "🏢 부서 필터 (RBAC/ACL)",
+                            options=dept_options,
+                            default=ALL_DEPARTMENTS,
+                            key="search_dept_filter",
+                        ) or ALL_DEPARTMENTS
+                    else:
+                        selected_dept = st.selectbox(
+                            "🏢 부서 필터 (RBAC/ACL)",
+                            options=dept_options,
+                            index=0,
+                            key="search_dept_filter",
+                        )
+                filtered_hits = filter_hits(
+                    hits,
+                    department=selected_dept,
+                    file_format=selected_fmt,
                 )
-                filtered_hits = filter_hits_by_department(hits, selected_dept)
-                if selected_dept != ALL_DEPARTMENTS:
-                    fc2.caption(
-                        f"필터 결과 {len(filtered_hits)}건 / 전체 {len(hits)}건 · 부서 `{selected_dept}`"
-                    )
-                else:
-                    fc2.caption(
-                        f"결과 {len(hits)}건 · 부서/ACL 권한 배지 + 키워드 주변 발췌 · 전체는 📄 문서 미리보기"
-                    )
+                st.markdown(
+                    render_filter_chip_bar_html(
+                        active_department=selected_dept,
+                        active_format=selected_fmt,
+                        filtered_count=len(filtered_hits),
+                        total_count=len(hits),
+                    ),
+                    unsafe_allow_html=True,
+                )
                 if filtered_hits:
                     render_search_results(filtered_hits, q)
                 else:
-                    st.info(f"부서 `{selected_dept}`에 해당하는 검색 결과가 없습니다.")
+                    st.info(
+                        f"선택한 필터(형식 `{selected_fmt}` · 부서 `{selected_dept}`)에 해당하는 검색 결과가 없습니다."
+                    )
             else:
                 st.info("검색 결과가 없습니다. 다른 단어로 시도하거나 '🔀 스마트 검색'을 써보세요.")
 

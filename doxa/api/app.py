@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from doxa import __version__
 from doxa.api.middleware import log_requests
 from doxa.api.routes import auth, documents, health, search
+from doxa.core.cache import reset_query_cache
 from doxa.core.config import get_settings
 from doxa.core.exceptions import register_exception_handlers
 from doxa.core.logging import setup_logging
@@ -21,6 +22,10 @@ def create_app() -> FastAPI:
     """구성된 FastAPI 애플리케이션을 생성한다."""
     settings = get_settings()
     setup_logging(settings.log_level)
+    reset_query_cache(
+        max_size=settings.query_cache_max_size,
+        ttl_seconds=settings.query_cache_ttl_seconds,
+    )
 
     app = FastAPI(
         title=settings.app_name,

@@ -9,9 +9,14 @@ import pytest
 
 from scripts.benchmark_scale import (
     InMemoryHybridIndex,
+    append_history,
+    build_history_entry,
+    compute_history_delta,
+    format_history_delta,
     format_summary_table,
     generate_enterprise_corpus,
     generate_queries,
+    load_history,
     main,
     percentile,
     run_scale_benchmark,
@@ -105,3 +110,69 @@ def test_cli_main_writes_json_report(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert data["config"]["num_docs"] == 80
     assert data["config"]["num_queries"] == 10
     assert data["ingestion"]["total_docs"] == 80
+
+
+def test_history_entry_delta_and_persistence(tmp_path: Path):
+    hist_path = tmp_path / "bench" / "history.jsonl"
+    assert load_history(hist_path) == []
+    assert "baseline recorded" in format_history_delta(None)
+
+    prev = {
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "bm25": {"p95_ms": 2.0, "queries_per_sec": 500.0},
+        "hybrid_rrf": {"p95_ms": 10.0, "queries_per_sec": 200.0},
+        "memory": {"peak_mb": 40.0},
+    }
+    curr = {
+        "timestamp": "2026-01-02T00:00:00+00:00",
+        "bm25": {"p95_ms": 1.5, "queries_per_sec": 600.0},
+        "hybrid_rrf": {"p95_ms": 8.0, "queries_per_sec": 250.0},
+        "memory": {"peak_mb": 38.5},
+    }
+    append_history(hist_path, prev)
+    # 손상된 JSON 라인이 섞여 있어도 안전하게 무시
+    with hist_path.open("a", encoding="utf-8") as fh:
+        fh.write("{corrupt-line\n")
+    append_history(hist_path, curr)
+
+    loaded = load_history(hist_path)
+    assert len(loaded) == 2
+    assert loaded[0]["timestamp"] == prev["timestamp"]
+    assert loaded[1]["timestamp"] == curr["timestamp"]
+
+    delta = compute_history_delta(curr, prev)
+    assert delta["hybrid_rrf"]["p95_delta_ms"] == pytest.approx(-2.0)
+    assert delta["hybrid_rrf"]["p95_delta_pct"] == pytest.approx(-20.0)
+    assert delta["hybrid_rrf"]["qps_delta"] == pytest.approx(50.0)
+    assert delta["hybrid_rrf"]["qps_delta_pct"] == pytest.approx(25.0)
+    assert delta["peak_mb_delta"] == pytest.approx(-1.5)
+
+    text = format_history_delta(delta)
+    assert "Delta vs Previous Run" in text
+    assert "P95 Δ -2.000 ms (-20.0%)" in text
+    assert "QPS Δ +50.0 queries/s (+25.0%)" in text
+
+
+def test_cli_history_file_appends_and_prints_delta(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    hist_file = tmp_path / "scale_history.jsonl"
+
+    rc1 = main(["--docs", "60", "--queries", "8", "--history-file", str(hist_file)])
+    assert rc1 == 0
+    out1 = capsys.readouterr().out
+    assert "baseline recorded" in out1
+
+    rc2 = main(["--docs", "60", "--queries", "8", "--history-file", str(hist_file)])
+    assert rc2 == 0
+    out2 = capsys.readouterr().out
+    assert "Delta vs Previous Run" in out2
+    assert "P95 Δ" in out2
+    assert "QPS Δ" in out2
+
+    entries = load_history(hist_file)
+    assert len(entries) == 2
+    assert all("timestamp" in e and "hybrid_rrf" in e and "bm25" in e for e in entries)
+
+    sample_report = run_scale_benchmark(num_docs=30, num_queries=5, seed=1)
+    entry = build_history_entry(sample_report, timestamp="2026-05-01T12:00:00+00:00")
+    assert entry["timestamp"] == "2026-05-01T12:00:00+00:00"
+    assert entry["ingestion"]["total_docs"] == 30

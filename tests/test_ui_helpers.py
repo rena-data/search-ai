@@ -9,17 +9,24 @@ import pytest
 from doxa.schemas.document import SearchHit
 from ui.helpers import (
     ALL_DEPARTMENTS,
+    ALL_FORMATS,
     BASELINE_BENCHMARK_RESULTS,
     UNASSIGNED_DEPARTMENT,
+    UNKNOWN_FORMAT,
     benchmark_rows,
     extract_departments,
+    extract_formats,
+    file_extension,
+    filter_hits,
     filter_hits_by_department,
+    filter_hits_by_format,
     format_score,
     highlight_terms_html,
     linkify_citations_html,
     load_benchmark_report,
     render_acl_badges_html,
     render_citation_inspector_html,
+    render_filter_chip_bar_html,
     snippet,
     summarize_benchmark_tradeoff,
 )
@@ -47,7 +54,13 @@ def test_linkify_citations_html_creates_clickable_anchors():
     out = linkify_citations_html("매출은 142억 원입니다 [1][2].", msg_id=3)
     assert 'href="#cite-3-1"' in out
     assert 'data-cite-target="cite-3-1"' in out
+    assert 'aria-label="근거 1로 이동"' in out
     assert 'href="#cite-3-2"' in out
+
+    scoped = linkify_citations_html("근거 [1] 및 [9].", msg_id=4, valid_indices={1})
+    assert 'data-cite-target="cite-4-1"' in scoped
+    assert 'data-cite-target="cite-4-9"' not in scoped
+    assert "[9]" in scoped
 
 
 def test_render_citation_inspector_html_cards_score_highlight_and_escaping():
@@ -90,6 +103,9 @@ def test_render_citation_inspector_html_cards_score_highlight_and_escaping():
     assert "인용됨" in html_out
     assert "근거 2건 (인용 1건)" in html_out
     assert "🏢 finance" in html_out
+    assert 'class="kk-cite-jumpbar"' in html_out
+    assert 'data-cite-target="cite-2-1"' in html_out
+    assert 'data-cite-target="cite-2-2"' in html_out
 
 
 def test_render_citation_inspector_html_empty_and_citation_only():
@@ -128,6 +144,34 @@ def test_department_extract_and_filter():
     assert len(filter_hits_by_department(hits, ALL_DEPARTMENTS)) == 3
     assert [h["id"] for h in filter_hits_by_department(hits, "finance")] == ["1"]
     assert [h["id"] for h in filter_hits_by_department(hits, UNASSIGNED_DEPARTMENT)] == ["3"]
+
+
+def test_format_and_combined_filter_chip_bar():
+    hits = [
+        {"id": "1", "filename": "finance/q3.PDF", "text": "x", "department": "finance"},
+        {"id": "2", "filename": "hr/guide.md", "text": "y", "department": "hr"},
+        {"id": "3", "filename": "finance/notes.md", "text": "z", "department": "finance"},
+        {"id": "4", "filename": "README", "text": "w", "department": "hr"},
+    ]
+    assert file_extension("finance/q3.PDF") == "pdf"
+    assert file_extension("README") == UNKNOWN_FORMAT
+    assert extract_formats(hits) == [ALL_FORMATS, "md", "pdf", UNKNOWN_FORMAT]
+
+    assert [h["id"] for h in filter_hits_by_format(hits, "md")] == ["2", "3"]
+    assert [h["id"] for h in filter_hits(hits, department="finance", file_format="md")] == ["3"]
+    assert len(filter_hits(hits, department=ALL_DEPARTMENTS, file_format=ALL_FORMATS)) == 4
+
+    bar = render_filter_chip_bar_html(
+        active_department="finance<1>",
+        active_format="pdf",
+        filtered_count=1,
+        total_count=4,
+    )
+    assert 'class="doxa-filter-bar"' in bar
+    assert "🗂️ 형식: .PDF" in bar
+    assert "🏢 부서: finance&lt;1&gt;" in bar
+    assert "<1>" not in bar
+    assert "1 / 4건" in bar
 
 
 def test_load_benchmark_report_fallback_to_ci_baseline(tmp_path):

@@ -23,6 +23,7 @@ import time
 import tracemalloc
 from collections import Counter, defaultdict
 from collections.abc import Sequence
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -461,6 +462,131 @@ def format_summary_table(report: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def build_history_entry(
+    report: dict[str, Any],
+    *,
+    timestamp: str | None = None,
+) -> dict[str, Any]:
+    """벤치마크 리포트를 JSONL 이력 저장용 타임스탬프 요약 항목으로 변환한다."""
+    ts = timestamp or datetime.now(timezone.utc).isoformat()
+    ing = report["ingestion"]
+    bm25 = report["retrieval"]["bm25"]
+    rrf = report["retrieval"]["hybrid_rrf"]
+    return {
+        "timestamp": ts,
+        "config": dict(report["config"]),
+        "ingestion": {
+            "total_docs": ing["total_docs"],
+            "unique_docs": ing["unique_docs"],
+            "duplicate_docs": ing["duplicate_docs"],
+            "total_chunks": ing["total_chunks"],
+            "docs_per_sec": ing["docs_per_sec"],
+            "chunks_per_sec": ing["chunks_per_sec"],
+        },
+        "bm25": {
+            "p50_ms": bm25["p50_ms"],
+            "p95_ms": bm25["p95_ms"],
+            "p99_ms": bm25["p99_ms"],
+            "queries_per_sec": bm25["queries_per_sec"],
+        },
+        "hybrid_rrf": {
+            "p50_ms": rrf["p50_ms"],
+            "p95_ms": rrf["p95_ms"],
+            "p99_ms": rrf["p99_ms"],
+            "queries_per_sec": rrf["queries_per_sec"],
+            "hit_rate": rrf["hit_rate"],
+        },
+        "memory": dict(report["memory"]),
+    }
+
+
+def load_history(history_file: Path) -> list[dict[str, Any]]:
+    """JSONL 이력 파일에서 기존 벤치마크 요약 항목 목록을 읽는다."""
+    if not history_file.is_file():
+        return []
+    entries: list[dict[str, Any]] = []
+    for raw in history_file.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            parsed = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            entries.append(parsed)
+    return entries
+
+
+def append_history(history_file: Path, entry: dict[str, Any]) -> None:
+    """JSONL 이력 파일 끝에 벤치마크 요약 항목 한 줄을 추가한다."""
+    history_file.parent.mkdir(parents=True, exist_ok=True)
+    with history_file.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def _mode_delta(cur: dict[str, Any], prev: dict[str, Any]) -> dict[str, float | None]:
+    cur_p95 = float(cur.get("p95_ms", 0.0))
+    prev_p95 = float(prev.get("p95_ms", 0.0))
+    cur_qps = float(cur.get("queries_per_sec", 0.0))
+    prev_qps = float(prev.get("queries_per_sec", 0.0))
+    p95_diff = round(cur_p95 - prev_p95, 3)
+    qps_diff = round(cur_qps - prev_qps, 1)
+    p95_pct = round((p95_diff / prev_p95) * 100.0, 2) if prev_p95 > 0 else None
+    qps_pct = round((qps_diff / prev_qps) * 100.0, 2) if prev_qps > 0 else None
+    return {
+        "p95_delta_ms": p95_diff,
+        "p95_delta_pct": p95_pct,
+        "qps_delta": qps_diff,
+        "qps_delta_pct": qps_pct,
+    }
+
+
+def compute_history_delta(
+    current: dict[str, Any],
+    previous: dict[str, Any],
+) -> dict[str, Any]:
+    """현재 실행과 직전 실행 간의 P95 지연시간·QPS·메모리 변화량(Δ)을 계산한다."""
+    cur_peak = float(current.get("memory", {}).get("peak_mb", 0.0))
+    prev_peak = float(previous.get("memory", {}).get("peak_mb", 0.0))
+    return {
+        "previous_timestamp": previous.get("timestamp"),
+        "bm25": _mode_delta(current.get("bm25", {}), previous.get("bm25", {})),
+        "hybrid_rrf": _mode_delta(current.get("hybrid_rrf", {}), previous.get("hybrid_rrf", {})),
+        "peak_mb_delta": round(cur_peak - prev_peak, 2),
+    }
+
+
+def _fmt_signed(val: float, digits: int) -> str:
+    return f"{val:+.{digits}f}"
+
+
+def _fmt_pct(pct: float | None) -> str:
+    return f" ({pct:+.1f}%)" if pct is not None else ""
+
+
+def format_history_delta(delta: dict[str, Any] | None) -> str:
+    """직전 실행 대비 P95 Δ · QPS Δ 요약 문자열을 포맷한다."""
+    if delta is None:
+        return "History: baseline recorded (no previous run to compare)."
+    prev_ts = delta.get("previous_timestamp") or "unknown"
+    rrf = delta["hybrid_rrf"]
+    bm25 = delta["bm25"]
+    lines = [
+        f"### Delta vs Previous Run ({prev_ts})",
+        (
+            f"- Hybrid RRF: P95 Δ {_fmt_signed(rrf['p95_delta_ms'], 3)} ms{_fmt_pct(rrf['p95_delta_pct'])}, "
+            f"QPS Δ {_fmt_signed(rrf['qps_delta'], 1)} queries/s{_fmt_pct(rrf['qps_delta_pct'])}"
+        ),
+        (
+            f"- BM25: P95 Δ {_fmt_signed(bm25['p95_delta_ms'], 3)} ms{_fmt_pct(bm25['p95_delta_pct'])}, "
+            f"QPS Δ {_fmt_signed(bm25['qps_delta'], 1)} queries/s{_fmt_pct(bm25['qps_delta_pct'])}"
+        ),
+        f"- Peak Memory Δ: {_fmt_signed(delta['peak_mb_delta'], 2)} MiB",
+    ]
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="DoXA 대규모 코퍼스 오프라인 스트레스 벤치마크")
     parser.add_argument("--docs", type=int, default=1000, help="합성 문서 수 (기본 1000)")
@@ -471,6 +597,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dup-ratio", type=float, default=0.05, help="중복 문서 비율 (기본 0.05)")
     parser.add_argument("--seed", type=int, default=42, help="결정론적 난수 시드 (기본 42)")
     parser.add_argument("--json-out", type=Path, default=None, help="JSON 리포트 저장 경로")
+    parser.add_argument(
+        "--history-file",
+        type=Path,
+        default=None,
+        help="JSONL 벤치마크 이력 파일 경로(이전 실행 대비 P95 Δ / QPS Δ 출력)",
+    )
     args = parser.parse_args(argv)
 
     report = run_scale_benchmark(
@@ -490,6 +622,15 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(report, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+
+    if args.history_file is not None:
+        previous_entries = load_history(args.history_file)
+        previous = previous_entries[-1] if previous_entries else None
+        entry = build_history_entry(report)
+        append_history(args.history_file, entry)
+        delta = compute_history_delta(entry, previous) if previous is not None else None
+        print(format_history_delta(delta))
+
     return 0
 
 

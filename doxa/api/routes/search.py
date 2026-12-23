@@ -10,6 +10,8 @@ from fastapi.responses import StreamingResponse
 
 from doxa.api.deps import effective_roles, get_current_user
 from doxa.core.auth import Principal
+from doxa.core.cache import get_query_cache, make_query_cache_key
+from doxa.core.config import get_settings
 from doxa.core.exceptions import DoxaError
 from doxa.schemas.document import AskResponse, Citation, FileMatch, SearchHit, SearchResponse
 from doxa.services import documents as svc
@@ -37,8 +39,21 @@ def search(
     - 결과의 `text`가 관련 구절, `filename`이 문서명, `score`가 관련도입니다.
     - 문장으로 된 '답'이 필요하면 대신 **/ask** 를 쓰세요.
     """
+    settings = get_settings()
+    cache = get_query_cache()
+    cache_key = make_query_cache_key(q, mode, user, size=size, endpoint="search")
+    cache_gen: int | None = None
+    if settings.query_cache_enabled:
+        cache_gen = cache.generation
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return SearchResponse(**cached)
+
     results = svc.search(q, mode=mode, size=size, roles=effective_roles(user))
-    return SearchResponse(query=q, mode=mode, results=[SearchHit(**r) for r in results])
+    response = SearchResponse(query=q, mode=mode, results=[SearchHit(**r) for r in results])
+    if settings.query_cache_enabled:
+        cache.set(cache_key, response.model_dump(), expected_generation=cache_gen)
+    return response
 
 
 @router.get("/ask", response_model=AskResponse, summary="문서를 근거로 AI에게 질문")
@@ -56,14 +71,27 @@ def ask(
     - '몇 개/목록' 같은 파일 개수 질문은 문서 목록에서 정확히 세어 답합니다.
     - Ollama(로컬 LLM)가 꺼져 있으면 502를 반환합니다.
     """
+    settings = get_settings()
+    cache = get_query_cache()
+    cache_key = make_query_cache_key(q, "ask", user, size=size, endpoint="ask")
+    cache_gen: int | None = None
+    if settings.query_cache_enabled:
+        cache_gen = cache.generation
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return AskResponse(**cached)
+
     result = rag.answer(q, size=size, roles=effective_roles(user))
-    return AskResponse(
+    response = AskResponse(
         question=result["question"],
         answer=result["answer"],
         files=[FileMatch(**f) for f in result["files"]],
         sources=[SearchHit(**s) for s in result["sources"]],
         citations=[Citation(**c) for c in result.get("citations", [])],
     )
+    if settings.query_cache_enabled:
+        cache.set(cache_key, response.model_dump(), expected_generation=cache_gen)
+    return response
 
 
 def _format_sse(event: str, data: dict) -> str:
