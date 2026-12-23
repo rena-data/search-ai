@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from doxa.api.deps import effective_roles, get_current_user, require_admin
 from doxa.core.auth import Principal
+from doxa.core.cache import invalidate_query_cache
 from doxa.core.config import get_settings
 from doxa.core.exceptions import AuthorizationError, NotFoundError
 from doxa.schemas.document import (
@@ -33,14 +34,14 @@ def restore(req: RestoreRequest, user: Principal = Depends(require_admin)) -> Up
     `filename`과 청크 `texts` 배열을 보내면 재임베딩 후 검색 가능 상태로 되돌립니다.
     (화면의 '삭제 복구' 버튼이 이 API를 사용합니다.)
     """
-    return UploadResponse(
-        **svc.restore_document(
-            req.filename,
-            req.texts,
-            department=req.department,
-            access_roles=req.access_roles,
-        )
+    result = svc.restore_document(
+        req.filename,
+        req.texts,
+        department=req.department,
+        access_roles=req.access_roles,
     )
+    invalidate_query_cache()
+    return UploadResponse(**result)
 
 
 @router.get("/documents", response_model=DocumentListResponse, summary="색인된 문서 목록")
@@ -98,6 +99,7 @@ def upload(
         )
     finally:
         tmp_path.unlink(missing_ok=True)
+    invalidate_query_cache()
     return UploadResponse(**result)
 
 
@@ -129,4 +131,6 @@ def delete_document(filename: str, user: Principal = Depends(require_admin)) -> 
 
     실수로 지웠다면 `POST /restore` 로 되돌릴 수 있습니다(화면에선 자동 보관됩니다).
     """
-    return DeleteResponse(filename=filename, deleted=svc.remove_document(filename))
+    deleted = svc.remove_document(filename)
+    invalidate_query_cache()
+    return DeleteResponse(filename=filename, deleted=deleted)

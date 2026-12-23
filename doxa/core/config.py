@@ -74,6 +74,11 @@ class Settings(BaseSettings):
     oidc_username_claim: str = "preferred_username"
     oidc_default_roles: list[str] = Field(default_factory=lambda: ["public"])
 
+    # --- 쿼리 결과 LRU/TTL 캐시 (ACL 격리 키 기반, 문서 변경 시 자동 무효화) ---
+    query_cache_enabled: bool = True
+    query_cache_max_size: int = 256
+    query_cache_ttl_seconds: float = 60.0
+
 
 @lru_cache
 def get_settings() -> Settings:

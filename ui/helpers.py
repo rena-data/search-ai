@@ -15,6 +15,8 @@ from typing import Any
 
 ALL_DEPARTMENTS = "전체"
 UNASSIGNED_DEPARTMENT = "미지정"
+ALL_FORMATS = "전체"
+UNKNOWN_FORMAT = "기타"
 
 # CI에서 측정한 4-Way 검색 벤치마크 기준선 (eval_report.json 부재 시 폴백)
 BASELINE_BENCHMARK_RESULTS: dict[str, dict[str, Any]] = {
@@ -163,16 +165,86 @@ def filter_hits_by_department(
     return [h for h in hits if (h.get("department") or "").strip() == target]
 
 
-def linkify_citations_html(escaped_text: str, msg_id: int) -> str:
-    """이미 HTML 이스케이프된 답변 본문의 [N] 표기를 클릭 가능한 인용 링크 배지로 변환한다."""
-    return re.sub(
-        r"\[(\d+)\]",
-        lambda mt: (
-            f'<a class="kk-cite" href="#cite-{msg_id}-{mt.group(1)}" '
-            f'data-cite-target="cite-{msg_id}-{mt.group(1)}">[{mt.group(1)}]</a>'
-        ),
-        escaped_text,
+def file_extension(filename: str | None) -> str:
+    """파일명에서 소문자 확장자를 추출한다. 확장자가 없으면 ``기타``."""
+    raw = (filename or "").strip()
+    base = raw.rsplit("/", 1)[-1]
+    if "." not in base:
+        return UNKNOWN_FORMAT
+    ext = base.rsplit(".", 1)[-1].strip().lower()
+    return ext or UNKNOWN_FORMAT
+
+
+def extract_formats(hits: list[dict[str, Any]]) -> list[str]:
+    """검색 결과 목록에서 파일 형식 필터 선택지 목록을 생성한다."""
+    exts = sorted({file_extension(h.get("filename")) for h in hits if h.get("filename")})
+    return [ALL_FORMATS, *exts]
+
+
+def filter_hits_by_format(
+    hits: list[dict[str, Any]],
+    file_format: str | None,
+) -> list[dict[str, Any]]:
+    """선택한 파일 형식으로 검색 결과를 필터링한다."""
+    if not file_format or file_format == ALL_FORMATS:
+        return list(hits)
+    target = file_format.strip().lower()
+    return [h for h in hits if file_extension(h.get("filename")) == target]
+
+
+def filter_hits(
+    hits: list[dict[str, Any]],
+    *,
+    department: str | None = None,
+    file_format: str | None = None,
+) -> list[dict[str, Any]]:
+    """부서(department)와 파일 형식(file_format)을 동시에 적용해 검색 결과를 필터링한다."""
+    out = filter_hits_by_department(hits, department)
+    return filter_hits_by_format(out, file_format)
+
+
+def render_filter_chip_bar_html(
+    *,
+    active_department: str = ALL_DEPARTMENTS,
+    active_format: str = ALL_FORMATS,
+    filtered_count: int = 0,
+    total_count: int = 0,
+) -> str:
+    """검색 화면의 활성 필터 상태(파일 형식 + 부서 + 결과 수)를 컴팩트 칩 바로 렌더링한다."""
+    dept_active = bool(active_department and active_department != ALL_DEPARTMENTS)
+    fmt_active = bool(active_format and active_format != ALL_FORMATS)
+    dept_cls = " active" if dept_active else ""
+    fmt_cls = " active" if fmt_active else ""
+    fmt_label = (
+        f".{active_format.upper()}"
+        if fmt_active and active_format != UNKNOWN_FORMAT
+        else active_format
     )
+    chips = [
+        f'<span class="doxa-fchip{fmt_cls}">🗂️ 형식: {html.escape(fmt_label)}</span>',
+        f'<span class="doxa-fchip{dept_cls}">🏢 부서: {html.escape(active_department or ALL_DEPARTMENTS)}</span>',
+        f'<span class="doxa-fchip count">📋 {filtered_count} / {total_count}건</span>',
+    ]
+    return f'<div class="doxa-filter-bar">{"".join(chips)}</div>'
+
+
+def linkify_citations_html(
+    escaped_text: str,
+    msg_id: int,
+    valid_indices: set[int] | None = None,
+) -> str:
+    """이미 HTML 이스케이프된 답변 본문의 [N] 표기를 클릭 가능한 인용 점프 링크 배지로 변환한다."""
+    def _repl(mt: re.Match[str]) -> str:
+        num = int(mt.group(1))
+        if valid_indices is not None and num not in valid_indices:
+            return mt.group(0)
+        return (
+            f'<a class="kk-cite" href="#cite-{msg_id}-{num}" '
+            f'data-cite-target="cite-{msg_id}-{num}" '
+            f'title="근거 [{num}]로 이동" aria-label="근거 {num}로 이동">[{num}]</a>'
+        )
+
+    return re.sub(r"\[(\d+)\]", _repl, escaped_text)
 
 
 def render_citation_inspector_html(
@@ -226,15 +298,21 @@ def render_citation_inspector_html(
         return ""
 
     cited_count = sum(1 for _, _, is_cited in entries if is_cited)
+    jump_chips: list[str] = []
     cards: list[str] = []
     for idx, entry, is_cited in entries:
         fname = html.escape(str(entry["filename"]))
+        short_fn = html.escape(str(entry["filename"]).rsplit("/", 1)[-1])
         score_str = format_score(entry.get("score"))
         snip_raw = snippet(str(entry.get("text") or ""), query, width=220)
         snip_html = highlight_terms_html(snip_raw, query)
         cited_cls = " cited" if is_cited else ""
         open_attr = " open" if is_cited else ""
         cited_tag = '<span class="kk-cited-tag">인용됨</span>' if is_cited else ""
+        jump_chips.append(
+            f'<a class="kk-cite kk-cite-chip{cited_cls}" href="#cite-{msg_id}-{idx}" '
+            f'data-cite-target="cite-{msg_id}-{idx}" title="{fname}">[{idx}] {short_fn}</a>'
+        )
         meta_parts: list[str] = []
         if entry.get("department"):
             meta_parts.append(f"🏢 {html.escape(str(entry['department']))}")
@@ -256,7 +334,9 @@ def render_citation_inspector_html(
 
     outer_open = " open" if cited_count > 0 else ""
     summary_tail = f" (인용 {cited_count}건)" if cited_count > 0 else ""
+    jumpbar_html = f'<div class="kk-cite-jumpbar">{"".join(jump_chips)}</div>'
     return (
+        f"{jumpbar_html}"
         f'<details class="kk-src"{outer_open}>'
         f"<summary>📎 근거 {len(entries)}건{summary_tail}</summary>"
         f'<div class="kk-cite-list">{"".join(cards)}</div>'

@@ -10,6 +10,7 @@ import hashlib
 from pathlib import Path
 
 from doxa.chunking import chunk_by_window
+from doxa.core.cache import invalidate_query_cache
 from doxa.core.config import get_settings
 from doxa.embedding import get_embedder
 from doxa.models.chunk import build_chunks
@@ -76,6 +77,7 @@ def ingest_file(
         department=department,
         access_roles=roles,
     )
+    invalidate_query_cache()
     return {"filename": filename, "filetype": doc.filetype, "chunk_count": n}
 
 
@@ -151,7 +153,9 @@ def fetch_document(filename: str, roles: list[str] | None = None) -> list[dict]:
 
 def remove_document(filename: str) -> int:
     """문서의 모든 청크 삭제. 삭제 건수 반환."""
-    return delete_document(get_client(), _index(), filename)
+    deleted = delete_document(get_client(), _index(), filename)
+    invalidate_query_cache()
+    return deleted
 
 
 def restore_document(
@@ -172,4 +176,5 @@ def restore_document(
     delete_document(client, _index(), filename)  # 중복 방지
     roles = access_roles if access_roles is not None else list(get_settings().default_access_roles)
     n = index_chunks(client, _index(), chunks, vectors, department=department, access_roles=roles)
+    invalidate_query_cache()
     return {"filename": filename, "filetype": filetype, "chunk_count": n}
