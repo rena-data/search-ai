@@ -149,16 +149,37 @@ mark, .doxa-snippet-body mark {
     color: var(--doxa-ink) !important;
 }
 
-/* 입력 필드 & 테두리 컨테이너 */
-.stApp [data-testid="stTextInput"] input {
-    background-color: var(--doxa-bg);
-    color: var(--doxa-ink);
-    border: 1px solid var(--doxa-border);
-    border-radius: 8px;
+/* 입력 필드 & 테두리 컨테이너 (OS 다크모드에서도 라이트 고대비 보장) */
+.stApp [data-testid="stTextInput"] label,
+.stApp [data-testid="stTextInput"] label p,
+.stApp [data-testid="stForm"] label,
+.stApp [data-testid="stForm"] label p {
+    color: var(--doxa-ink-2) !important;
+    font-weight: 500 !important;
 }
-.stApp [data-testid="stTextInput"] input:focus {
-    border-color: var(--doxa-accent);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+.stApp [data-testid="stTextInput"] div[data-baseweb="input"],
+.stApp [data-testid="stTextInput"] div[data-baseweb="base-input"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid var(--doxa-border-strong) !important;
+    border-radius: 8px !important;
+}
+.stApp [data-testid="stTextInput"] input {
+    background-color: #FFFFFF !important;
+    color: var(--doxa-ink) !important;
+    -webkit-text-fill-color: var(--doxa-ink) !important;
+    caret-color: var(--doxa-ink) !important;
+    border: none !important;
+}
+.stApp [data-testid="stTextInput"] input::placeholder {
+    color: #94A3B8 !important;
+    -webkit-text-fill-color: #94A3B8 !important;
+}
+.stApp [data-testid="stTextInput"] button {
+    color: var(--doxa-muted) !important;
+}
+.stApp [data-testid="stTextInput"] div[data-baseweb="input"]:focus-within {
+    border-color: var(--doxa-accent) !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
 }
 .stApp [data-testid="stVerticalBlockBorderWrapper"] {
     border-color: var(--doxa-border) !important;
