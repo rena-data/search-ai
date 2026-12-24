@@ -89,8 +89,8 @@ def text_block_html(text: str, query: str | None) -> str:
     """본문을 원문 그대로(마크다운 미해석) 보여주는 HTML 블록. 검색어는 <mark> 강조."""
     body = highlight_terms_html(text, query)
     return (
-        '<div style="white-space:pre-wrap; word-break:break-word; '
-        f'font-size:14px; line-height:1.6">{body}</div>'
+        '<div class="doxa-snippet-body" style="white-space:pre-wrap; word-break:break-word; '
+        f'font-size:13.5px; line-height:1.65; color:#334155">{body}</div>'
     )
 
 
@@ -239,9 +239,9 @@ def linkify_citations_html(
         if valid_indices is not None and num not in valid_indices:
             return mt.group(0)
         return (
-            f'<a class="kk-cite" href="#cite-{msg_id}-{num}" '
+            f'<a class="kk-cite kk-cite-link" href="#cite-{msg_id}-{num}" '
             f'data-cite-target="cite-{msg_id}-{num}" '
-            f'title="근거 [{num}]로 이동" aria-label="근거 {num}로 이동">[{num}]</a>'
+            f'title="근거 [{num}]로 이동" aria-label="근거 {num}로 이동">{num}</a>'
         )
 
     return re.sub(r"\[(\d+)\]", _repl, escaped_text)
@@ -311,7 +311,9 @@ def render_citation_inspector_html(
         cited_tag = '<span class="kk-cited-tag">인용됨</span>' if is_cited else ""
         jump_chips.append(
             f'<a class="kk-cite kk-cite-chip{cited_cls}" href="#cite-{msg_id}-{idx}" '
-            f'data-cite-target="cite-{msg_id}-{idx}" title="{fname}">[{idx}] {short_fn}</a>'
+            f'data-cite-target="cite-{msg_id}-{idx}" title="{fname}">'
+            f'<span class="kk-cite-num">{idx}</span>'
+            f'<span class="kk-cite-chip-fn">{short_fn}</span></a>'
         )
         meta_parts: list[str] = []
         if entry.get("department"):
@@ -323,7 +325,7 @@ def render_citation_inspector_html(
         cards.append(
             f'<details id="cite-{msg_id}-{idx}" class="kk-cite-card{cited_cls}"{open_attr}>'
             f"<summary>"
-            f'<span class="kk-cite">[{idx}]</span> '
+            f'<span class="kk-cite kk-cite-num">{idx}</span> '
             f'<span class="kk-cite-fn">{fname}</span>'
             f'<span class="kk-score">score {score_str}</span>'
             f"{cited_tag}"

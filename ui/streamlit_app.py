@@ -69,6 +69,361 @@ st.set_page_config(page_title="DoXA 검색", page_icon="🔎", layout="wide")
 
 API = os.getenv("DOXA_API_URL", "http://localhost:8000")
 
+# Enterprise Knowledge Search — 단일 코발트 블루 토널 차트 팔레트
+_BLUE_BENCH_RANGE = ["#94A3B8", "#60A5FA", "#2563EB", "#1E3A8A"]
+_BLUE_DONUT_RANGE = ["#1E3A8A", "#2563EB", "#3B82F6", "#60A5FA", "#93C5FD", "#BFDBFE", "#CBD5E1"]
+
+_GLOBAL_STYLE = """
+<style>
+:root {
+    --doxa-bg: #FFFFFF;
+    --doxa-surface: #F8FAFC;
+    --doxa-surface-hover: #F1F5F9;
+    --doxa-ink: #0F172A;
+    --doxa-ink-2: #334155;
+    --doxa-muted: #64748B;
+    --doxa-border: #E2E8F0;
+    --doxa-border-strong: #CBD5E1;
+    --doxa-accent: #2563EB;
+    --doxa-accent-hover: #1D4ED8;
+    --doxa-accent-soft: #EFF6FF;
+    --doxa-accent-border: #BFDBFE;
+}
+
+/* 기본 캔버스 & 타이포그래피 (Enterprise Knowledge Search) */
+html, body, .stApp {
+    background-color: var(--doxa-bg);
+    color: var(--doxa-ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Pretendard', 'Malgun Gothic', sans-serif;
+}
+.stApp h1 {
+    color: var(--doxa-ink);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    font-size: 1.75rem;
+}
+.stApp h2, .stApp h3 {
+    color: var(--doxa-ink);
+    font-weight: 650;
+    letter-spacing: -0.015em;
+}
+.stApp p, .stApp li { color: var(--doxa-ink-2); }
+.stApp [data-testid="stCaptionContainer"] { color: var(--doxa-muted); }
+.stApp hr { border-color: var(--doxa-border); }
+
+/* 검색어 하이라이트 (<mark>) — 코발트 틴트 */
+mark, .doxa-snippet-body mark {
+    background: #DBEAFE;
+    color: #0F172A;
+    padding: 0 3px;
+    border-radius: 3px;
+    font-weight: 600;
+}
+
+/* 기본 버튼 (Cobalt Blue Accent + Monochrome Hairline) */
+.stApp button[kind="primary"],
+.stApp [data-testid="stFormSubmitButton"] button[kind="primary"] {
+    background-color: var(--doxa-accent) !important;
+    color: #FFFFFF !important;
+    border: 1px solid var(--doxa-accent) !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.stApp button[kind="primary"]:hover,
+.stApp [data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
+    background-color: var(--doxa-accent-hover) !important;
+    border-color: var(--doxa-accent-hover) !important;
+}
+.stApp button[kind="secondary"] {
+    background-color: var(--doxa-bg) !important;
+    color: var(--doxa-ink-2) !important;
+    border: 1px solid var(--doxa-border) !important;
+    border-radius: 8px !important;
+    font-weight: 500 !important;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.stApp button[kind="secondary"]:hover {
+    background-color: var(--doxa-surface) !important;
+    border-color: var(--doxa-border-strong) !important;
+    color: var(--doxa-ink) !important;
+}
+
+/* 입력 필드 & 테두리 컨테이너 */
+.stApp [data-testid="stTextInput"] input {
+    background-color: var(--doxa-bg);
+    color: var(--doxa-ink);
+    border: 1px solid var(--doxa-border);
+    border-radius: 8px;
+}
+.stApp [data-testid="stTextInput"] input:focus {
+    border-color: var(--doxa-accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+.stApp [data-testid="stVerticalBlockBorderWrapper"] {
+    border-color: var(--doxa-border) !important;
+    border-radius: 12px !important;
+    background-color: var(--doxa-bg);
+}
+
+/* 탭 & 데이터프레임 (tabular-nums) */
+.stApp [data-testid="stTabs"] button[role="tab"] {
+    color: var(--doxa-muted);
+    font-weight: 500;
+}
+.stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+    color: var(--doxa-accent);
+    font-weight: 600;
+}
+.stApp [data-testid="stDataFrame"],
+.stApp [data-testid="stDataFrame"] * {
+    font-variant-numeric: tabular-nums;
+}
+
+/* 사이드바: 깨끗한 #F8FAFC 표면 + 1px 헤어라인 + 절제된 코발트 활성 상태 */
+section[data-testid="stSidebar"] {
+    background-color: var(--doxa-surface);
+    border-right: 1px solid var(--doxa-border);
+}
+section[data-testid="stSidebar"] .stButton>button {
+    justify-content: flex-start;
+    text-align: left;
+    border-radius: 8px !important;
+    padding: 0.45rem 0.75rem !important;
+}
+section[data-testid="stSidebar"] button[kind="primary"] {
+    background-color: var(--doxa-accent-soft) !important;
+    color: var(--doxa-accent) !important;
+    border: 1px solid var(--doxa-accent-border) !important;
+    font-weight: 600 !important;
+}
+section[data-testid="stSidebar"] button[kind="primary"]:hover {
+    background-color: #DBEAFE !important;
+    border-color: #93C5FD !important;
+}
+section[data-testid="stSidebar"] button[kind="secondary"] {
+    border-color: transparent !important;
+    background: transparent !important;
+    color: #475569 !important;
+    font-weight: 500 !important;
+}
+section[data-testid="stSidebar"] button[kind="secondary"]:hover {
+    background: var(--doxa-surface-hover) !important;
+    color: var(--doxa-ink) !important;
+}
+section[data-testid="stSidebar"] .st-key-logout button {
+    border: 1px solid var(--doxa-border) !important;
+    background: var(--doxa-bg) !important;
+    justify-content: center !important;
+    color: var(--doxa-muted) !important;
+    font-weight: 500 !important;
+}
+section[data-testid="stSidebar"] .st-key-logout button:hover {
+    border-color: var(--doxa-border-strong) !important;
+    background: var(--doxa-surface-hover) !important;
+    color: var(--doxa-ink) !important;
+}
+
+/* 로그인 엔터프라이즈 카드 */
+.doxa-login-head {
+    text-align: center;
+    margin: 6vh auto 18px;
+}
+.doxa-login-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--doxa-accent-soft);
+    border: 1px solid var(--doxa-accent-border);
+    color: var(--doxa-accent);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    margin-bottom: 12px;
+}
+.doxa-login-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--doxa-ink);
+    letter-spacing: -0.025em;
+    margin: 0;
+}
+.doxa-login-sub {
+    font-size: 13px;
+    color: var(--doxa-muted);
+    margin: 6px 0 0;
+}
+.doxa-login-foot {
+    text-align: center;
+    font-size: 12px;
+    color: var(--doxa-muted);
+    margin-top: 14px;
+}
+.st-key-login_card [data-testid="stForm"] {
+    background: var(--doxa-bg);
+    border: 1px solid var(--doxa-border);
+    border-radius: 16px;
+    padding: 24px 24px 20px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+/* 떠 있는 AI 도우미 FAB 버튼 (Ink Monochrome → Cobalt Hover) */
+.st-key-chat_fab { position: fixed; bottom: 24px; right: 28px; z-index: 1001; }
+.st-key-chat_fab button {
+    width: 54px; height: 54px; border-radius: 50% !important; font-size: 22px;
+    background: var(--doxa-ink) !important; color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.22);
+    transition: background-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.st-key-chat_fab button:hover {
+    background: var(--doxa-accent) !important;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.32);
+    transform: translateY(-1px);
+}
+
+/* AI 지식 어시스턴트 플로팅 패널 */
+.st-key-chat_panel {
+    position: fixed; bottom: 90px; right: 28px; width: 410px; z-index: 1000;
+    background: var(--doxa-bg); border: 1px solid var(--doxa-border); border-radius: 16px;
+    box-shadow: 0 16px 48px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+    padding: 0; overflow: hidden;
+}
+.st-key-chat_panel [data-testid="stVerticalBlock"] { gap: 0; }
+.st-key-chat_panel [data-testid="stForm"] {
+    background: var(--doxa-surface);
+    border: none;
+    border-top: 1px solid var(--doxa-border);
+    padding: 8px 10px 10px;
+    border-radius: 0;
+}
+.st-key-chat_panel iframe { display: block; border: none; }
+
+/* 대시보드 & 벤치마크 KPI 카드 (tabular-nums) */
+.kpi-row { display: flex; gap: 12px; margin: 6px 0 20px; flex-wrap: wrap; }
+.kpi {
+    flex: 1; min-width: 150px;
+    background: var(--doxa-bg);
+    border: 1px solid var(--doxa-border);
+    border-radius: 12px;
+    padding: 15px 18px;
+}
+.kpi .ic { font-size: 16px; opacity: 0.75; }
+.kpi .num {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.18;
+    margin-top: 6px;
+    color: var(--doxa-ink);
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+}
+.kpi .lbl {
+    font-size: 12.5px;
+    color: var(--doxa-muted);
+    font-weight: 500;
+    margin-top: 3px;
+}
+
+/* 스크롤바 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+    background: #CBD5E1; border-radius: 6px;
+    border: 2px solid transparent; background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+::-webkit-scrollbar-track { background: transparent; }
+.st-key-doclist [data-testid="stVerticalBlock"],
+.st-key-docpreview [data-testid="stVerticalBlock"] { min-height: 100%; }
+
+/* 시스템 상태 칩 */
+.doxa-status { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 2px 0 18px; }
+.doxa-status .lbl { font-size: 12px; color: var(--doxa-muted); margin-right: 4px; font-weight: 600; }
+.doxa-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+    border: 1px solid var(--doxa-border); background: var(--doxa-bg); color: var(--doxa-ink-2);
+    font-size: 12px; font-weight: 500; letter-spacing: 0.01em;
+}
+.doxa-chip .d { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+.doxa-chip.ok .d { background: #10B981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15); }
+.doxa-chip.down { border-color: #FECACA; background: #FEF2F2; color: #B91C1C; }
+.doxa-chip.down .d { background: #EF4444; animation: doxa-blink 1.2s ease-in-out infinite; }
+@keyframes doxa-blink {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+    50% { opacity: 0.35; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0); }
+}
+
+/* 부서 / ACL 권한 pill 배지 (절제된 모노크롬 헤어라인) */
+.doxa-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0 8px; }
+.doxa-badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 500; letter-spacing: 0.01em; line-height: 1.45;
+    background: var(--doxa-surface); color: var(--doxa-ink-2); border: 1px solid var(--doxa-border);
+}
+.doxa-badge.dept { background: var(--doxa-bg); color: var(--doxa-ink); border-color: var(--doxa-border-strong); }
+.doxa-badge.dept.muted { background: var(--doxa-surface); color: var(--doxa-muted); border-color: var(--doxa-border); }
+.doxa-badge.role { background: var(--doxa-surface); color: var(--doxa-ink-2); border-color: var(--doxa-border-strong); }
+.doxa-badge.role.public { background: var(--doxa-bg); color: var(--doxa-muted); border-color: var(--doxa-border); }
+
+/* 컴팩트 검색 필터 칩 바 (절제된 모노크롬 헤어라인 + 활성 시 코발트) */
+.doxa-filter-bar, .kk-filter-bar {
+    display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0 14px;
+    padding: 6px 10px; border-radius: 10px;
+    background: var(--doxa-surface); border: 1px solid var(--doxa-border);
+}
+.doxa-fchip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 500;
+    background: var(--doxa-bg); color: var(--doxa-ink-2); border: 1px solid var(--doxa-border);
+}
+.doxa-fchip.active {
+    background: var(--doxa-accent-soft); color: var(--doxa-accent);
+    border-color: var(--doxa-accent-border); font-weight: 600;
+}
+.doxa-fchip.count {
+    margin-left: auto;
+    background: var(--doxa-surface-hover); color: var(--doxa-ink);
+    border-color: var(--doxa-border);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 검색 결과 헤더 메타 & 스코어 칩 */
+.doxa-hit-head {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px;
+}
+.doxa-hit-fn { font-size: 14.5px; font-weight: 650; color: var(--doxa-ink); }
+.doxa-hit-score {
+    font-size: 11.5px; font-weight: 600; color: var(--doxa-muted);
+    background: var(--doxa-surface); border: 1px solid var(--doxa-border);
+    padding: 1px 7px; border-radius: 999px; font-variant-numeric: tabular-nums;
+}
+
+/* 사이드바 브랜드 헤더 */
+.doxa-brand { padding: 2px 0 10px; }
+.doxa-brand-title {
+    font-size: 20px; font-weight: 800; color: var(--doxa-ink);
+    letter-spacing: -0.03em; display: flex; align-items: center; gap: 8px;
+}
+.doxa-brand-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--doxa-accent); display: inline-block;
+}
+.doxa-brand-sub { font-size: 12px; color: var(--doxa-muted); margin-top: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+}
+</style>
+"""
+
+
+def _inject_global_css() -> None:
+    """Enterprise Knowledge Search 공통 스타일시트를 주입한다."""
+    st.markdown(_GLOBAL_STYLE, unsafe_allow_html=True)
+
 
 def _api_headers() -> dict[str, str]:
     """백엔드 API 호출용 인증 헤더(JWT Bearer 우선, 없으면 X-API-Key)."""
@@ -89,48 +444,63 @@ def _require_login() -> None:
         return
     if st.session_state.get("authed"):
         return
-    st.title("🔒 DoXA 로그인")
-    st.caption("사내 문서 검색 시스템 — 접근하려면 로그인하세요.")
-    with st.form("login_form"):
-        user = st.text_input("아이디")
-        pw = st.text_input("비밀번호", type="password")
-        ok = st.form_submit_button("로그인", type="primary")
-    if ok:
-        # 1) 백엔드 /auth/token 으로 JWT + 역할 수신 시도
-        try:
-            tr = requests.post(
-                f"{API}/auth/token", json={"username": user, "password": pw}, timeout=5
-            )
-            if tr.ok:
-                tdata = tr.json()
-                st.session_state.authed = True
-                st.session_state.auth_token = tdata["access_token"]
-                st.session_state.auth_user = tdata.get("username", user)
-                st.session_state.auth_roles = tdata.get("roles", ["public"])
-                st.session_state.auth_department = tdata.get("department", "general")
-                st.rerun()
-            if tr.status_code == 401 and "JWT" not in tr.text:
-                st.error("아이디 또는 비밀번호가 올바르지 않습니다.")
-                st.stop()
-        except Exception:  # noqa: BLE001
-            pass
 
-        # 2) 로컬 데모 모드 폴백(DOXA_JWT_SECRET 미설정 또는 API 미실행 시)
-        exp_u = os.getenv("DOXA_LOGIN_USER", "admin")
-        exp_p = os.getenv("DOXA_LOGIN_PW", "doxa1234")
-        # compare_digest: 타이밍 공격 방지. bytes로 비교(str은 비ASCII 입력 시 TypeError → 한글 비번 크래시)
-        if hmac.compare_digest(user.encode(), exp_u.encode()) and hmac.compare_digest(
-            pw.encode(), exp_p.encode()
-        ):
-            st.session_state.authed = True
-            st.session_state.auth_user = user
-            st.session_state.auth_roles = ["admin", "public"]
-            st.session_state.auth_department = "all"
-            st.rerun()
-        st.error("아이디 또는 비밀번호가 올바르지 않습니다.")
+    _, center, _ = st.columns([1.15, 1.35, 1.15])
+    with center:
+        st.markdown(
+            '<div class="doxa-login-head">'
+            '<div class="doxa-login-mark">D</div>'
+            '<div class="doxa-login-title">DoXA 로그인</div>'
+            '<div class="doxa-login-sub">Enterprise Knowledge Search · 사내 문서 검색 시스템</div>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        with st.container(key="login_card"):
+            with st.form("login_form"):
+                user = st.text_input("아이디", placeholder="사내 계정 아이디를 입력하세요")
+                pw = st.text_input("비밀번호", type="password", placeholder="비밀번호를 입력하세요")
+                ok = st.form_submit_button("로그인", type="primary", use_container_width=True)
+        st.markdown(
+            '<div class="doxa-login-foot">🔒 RBAC · JWT 기반 사내 지식 검색 접근 제어</div>',
+            unsafe_allow_html=True,
+        )
+        if ok:
+            # 1) 백엔드 /auth/token 으로 JWT + 역할 수신 시도
+            try:
+                tr = requests.post(
+                    f"{API}/auth/token", json={"username": user, "password": pw}, timeout=5
+                )
+                if tr.ok:
+                    tdata = tr.json()
+                    st.session_state.authed = True
+                    st.session_state.auth_token = tdata["access_token"]
+                    st.session_state.auth_user = tdata.get("username", user)
+                    st.session_state.auth_roles = tdata.get("roles", ["public"])
+                    st.session_state.auth_department = tdata.get("department", "general")
+                    st.rerun()
+                if tr.status_code == 401 and "JWT" not in tr.text:
+                    st.error("아이디 또는 비밀번호가 올바르지 않습니다.")
+                    st.stop()
+            except Exception:  # noqa: BLE001
+                pass
+
+            # 2) 로컬 데모 모드 폴백(DOXA_JWT_SECRET 미설정 또는 API 미실행 시)
+            exp_u = os.getenv("DOXA_LOGIN_USER", "admin")
+            exp_p = os.getenv("DOXA_LOGIN_PW", "doxa1234")
+            # compare_digest: 타이밍 공격 방지. bytes로 비교(str은 비ASCII 입력 시 TypeError → 한글 비번 크래시)
+            if hmac.compare_digest(user.encode(), exp_u.encode()) and hmac.compare_digest(
+                pw.encode(), exp_p.encode()
+            ):
+                st.session_state.authed = True
+                st.session_state.auth_user = user
+                st.session_state.auth_roles = ["admin", "public"]
+                st.session_state.auth_department = "all"
+                st.rerun()
+            st.error("아이디 또는 비밀번호가 올바르지 않습니다.")
     st.stop()
 
 
+_inject_global_css()
 _require_login()
 # 폴더 자동색인이 기본이므로 업로드 탭은 기본 숨김. 로컬 테스트용으로 켜려면
 # DOXA_UPLOAD_ENABLED=true.
@@ -140,81 +510,6 @@ UPLOAD_ENABLED = os.getenv("DOXA_UPLOAD_ENABLED", "false").strip().lower() in (
 # 문서 추가 안내(폴더 색인이 기본, 업로드가 켜져 있을 때만 업로드 메뉴 언급)
 _ADD_HINT = "`python -m scripts.ingest_folder <문서폴더>` 로 폴더를 색인하세요." + (
     " (또는 '📤 업로드' 메뉴)" if UPLOAD_ENABLED else ""
-)
-
-# ponytail: Streamlit 내부 클래스(.st-key-*, [data-testid], kind=)에 CSS를 얹는다.
-# 버전이 이 훅을 바꾸면 위젯이 본문에 인라인으로 뜬다(기능은 유지).
-st.markdown(
-    """
-    <style>
-    /* 사이드바 메뉴: 텍스트 클릭형 (활성=빨강 pill, 나머지=투명 링크) */
-    section[data-testid="stSidebar"] .stButton>button{ justify-content:flex-start; text-align:left; }
-    section[data-testid="stSidebar"] button[kind="secondary"]{ border-color:transparent; background:transparent; font-weight:500; }
-    section[data-testid="stSidebar"] button[kind="secondary"]:hover{ background:rgba(128,128,128,.14); }
-    /* 로그아웃: 활성 메뉴(채운 빨강)와 구분되는 테두리 버튼 */
-    section[data-testid="stSidebar"] .st-key-logout button{ border:1px solid rgba(128,128,128,.5) !important; background:transparent !important; justify-content:center !important; color:inherit !important; }
-    section[data-testid="stSidebar"] .st-key-logout button:hover{ border-color:#ff4b4b !important; color:#ff4b4b !important; }
-
-    /* 떠 있는 AI 버튼 */
-    .st-key-chat_fab{ position:fixed; bottom:24px; right:28px; z-index:1001; }
-    .st-key-chat_fab button{ width:60px; height:60px; border-radius:50%; font-size:27px;
-        background:#ff4b4b !important; color:#fff !important; border:none !important;
-        box-shadow:0 5px 16px rgba(255,75,75,.45); }
-
-    /* 챗봇 카드 (카카오톡 느낌, 색 직접 지정 → 테마 무관 가독) */
-    .st-key-chat_panel{ position:fixed; bottom:96px; right:28px; width:390px; z-index:1000;
-        background:#b2c7d9; border:1px solid rgba(0,0,0,.18); border-radius:16px;
-        box-shadow:0 14px 44px rgba(0,0,0,.42); padding:0; overflow:hidden; }
-    .st-key-chat_panel [data-testid="stVerticalBlock"]{ gap:0; }
-    .st-key-chat_panel [data-testid="stForm"]{ background:transparent; border:none; padding:2px 10px 8px; }
-    .st-key-chat_panel iframe{ display:block; border:none; }
-
-    /* 대시보드 KPI 카드 */
-    .kpi-row{ display:flex; gap:14px; margin:6px 0 22px; flex-wrap:wrap; }
-    .kpi{ flex:1; min-width:150px; background:rgba(128,128,128,.07); border:1px solid rgba(128,128,128,.2);
-        border-radius:14px; padding:16px 18px; }
-    .kpi .ic{ font-size:19px; opacity:.85; }
-    .kpi .num{ font-size:30px; font-weight:800; line-height:1.15; margin-top:4px; }
-    .kpi .lbl{ font-size:12.5px; opacity:.65; margin-top:1px; }
-    /* 스크롤바 전역 항상 표시(Chrome/webkit) — 넘치는 영역은 오버레이 대신 클래식으로 */
-    ::-webkit-scrollbar{ width:13px; height:13px; }
-    ::-webkit-scrollbar-thumb{ background:rgba(120,120,120,.6); border-radius:7px;
-        border:3px solid transparent; background-clip:content-box; }
-    ::-webkit-scrollbar-thumb:hover{ background:rgba(90,90,90,.85); }
-    ::-webkit-scrollbar-track{ background:rgba(130,130,130,.12); }
-    /* 문서 목록·미리보기: 내용 적어도 트랙 예약(처음부터 보임) */
-    .st-key-doclist [data-testid="stVerticalBlock"], .st-key-docpreview [data-testid="stVerticalBlock"]{ min-height:100%; }
-    /* 시스템 상태 칩 (정상=초록 solid, 문제=빨강 깜빡) */
-    .doxa-status{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:2px 0 20px; }
-    .doxa-status .lbl{ font-size:12.5px; opacity:.6; margin-right:2px; font-weight:600; }
-    .doxa-chip{ display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:999px;
-        border:1px solid rgba(128,128,128,.22); background:rgba(128,128,128,.06);
-        font-size:12.5px; font-weight:600; letter-spacing:.1px; }
-    .doxa-chip .d{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
-    .doxa-chip.ok .d{ background:#25c366; box-shadow:0 0 0 3px rgba(37,195,102,.16); }
-    .doxa-chip.down{ border-color:rgba(231,76,60,.45); background:rgba(231,76,60,.08); color:#e0503f; }
-    .doxa-chip.down .d{ background:#e74c3c; animation:doxa-blink 1s ease-in-out infinite; }
-    @keyframes doxa-blink{ 0%,100%{ opacity:1; box-shadow:0 0 0 0 rgba(231,76,60,.55); }
-        50%{ opacity:.3; box-shadow:0 0 0 5px rgba(231,76,60,0); } }
-    /* 부서 / ACL 권한 pill 배지 */
-    .doxa-badges{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:2px 0 8px; }
-    .doxa-badge{ display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px;
-        font-size:11.5px; font-weight:600; letter-spacing:.1px; line-height:1.4; }
-    .doxa-badge.dept{ background:rgba(79,70,229,.12); color:#4f46e5; border:1px solid rgba(79,70,229,.3); }
-    .doxa-badge.dept.muted{ background:rgba(128,128,128,.1); color:rgba(128,128,128,.9); border-color:rgba(128,128,128,.25); }
-    .doxa-badge.role{ background:rgba(217,119,6,.12); color:#b45309; border:1px solid rgba(217,119,6,.3); }
-    .doxa-badge.role.public{ background:rgba(16,185,129,.12); color:#047857; border:1px solid rgba(16,185,129,.3); }
-    /* 컴팩트 검색 필터 칩 바 (형식 + 부서 + 결과 수) */
-    .doxa-filter-bar{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:4px 0 12px;
-        padding:6px 10px; border-radius:10px; background:rgba(128,128,128,.06); border:1px solid rgba(128,128,128,.18); }
-    .doxa-fchip{ display:inline-flex; align-items:center; gap:4px; padding:2px 10px; border-radius:999px;
-        font-size:12px; font-weight:600; background:rgba(128,128,128,.1); border:1px solid rgba(128,128,128,.22); }
-    .doxa-fchip.active{ background:rgba(79,70,229,.14); color:#4f46e5; border-color:rgba(79,70,229,.38); }
-    .doxa-fchip.count{ margin-left:auto; background:rgba(16,185,129,.12); color:#047857; border-color:rgba(16,185,129,.3); }
-    @media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important; } }
-    </style>
-    """,
-    unsafe_allow_html=True,
 )
 
 st.session_state.setdefault("page", "dash")
@@ -239,7 +534,13 @@ def render_hits(hits: list[dict], query: str | None = None) -> None:
     """청크 전체 표시(문서 미리보기용)."""
     for h in hits:
         score = format_score(h.get("score"))
-        st.markdown(f"**📄 {h['filename']}**  ·  score `{score}`")
+        st.markdown(
+            f'<div class="doxa-hit-head">'
+            f'<span class="doxa-hit-fn">📄 {html.escape(str(h["filename"]))}</span>'
+            f'<span class="doxa-hit-score">score {score}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
         st.html(_text_html(h["text"], query))
         st.divider()
 
@@ -255,7 +556,13 @@ def render_search_results(hits: list[dict], query: str) -> None:
         score = format_score(h.get("score"))
         c1, c2 = st.columns([5, 1])
         with c1:
-            st.markdown(f"**📄 {h['filename']}**  ·  score `{score}`")
+            st.markdown(
+                f'<div class="doxa-hit-head">'
+                f'<span class="doxa-hit-fn">📄 {html.escape(str(h["filename"]))}</span>'
+                f'<span class="doxa-hit-score">score {score}</span>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
             st.markdown(
                 render_acl_badges_html(h.get("department"), h.get("access_roles")),
                 unsafe_allow_html=True,
@@ -349,24 +656,36 @@ def _render_benchmark_tab() -> None:
         with st.container(border=True):
             scatter = (
                 alt.Chart(chart_df)
-                .mark_circle(size=180, opacity=0.85)
+                .mark_circle(size=180, opacity=0.92, stroke="#FFFFFF", strokeWidth=1.5)
                 .encode(
-                    x=alt.X("p95_ms:Q", title="P95 Latency (ms)"),
+                    x=alt.X(
+                        "p95_ms:Q",
+                        title="P95 Latency (ms)",
+                        axis=alt.Axis(gridColor="#F1F5F9", labelColor="#64748B", titleColor="#475569"),
+                    ),
                     y=alt.Y(
                         "recall@3:Q",
                         title="Recall@3",
                         scale=alt.Scale(domain=[0.90, 1.01]),
+                        axis=alt.Axis(gridColor="#F1F5F9", labelColor="#64748B", titleColor="#475569"),
                     ),
-                    color=alt.Color("mode:N", legend=alt.Legend(title="모드")),
+                    color=alt.Color(
+                        "mode:N",
+                        scale=alt.Scale(range=_BLUE_BENCH_RANGE),
+                        legend=alt.Legend(title="모드", labelColor="#334155", titleColor="#0F172A"),
+                    ),
                     tooltip=["mode", "recall@3", "mrr@5", "p50_ms", "p95_ms"],
                 )
             )
             labels = (
                 alt.Chart(chart_df)
-                .mark_text(align="left", dx=10, dy=-6, fontSize=11)
+                .mark_text(align="left", dx=10, dy=-6, fontSize=11, color="#0F172A", fontWeight=600)
                 .encode(x="p95_ms:Q", y="recall@3:Q", text="mode:N")
             )
-            st.altair_chart((scatter + labels).properties(height=280), use_container_width=True)
+            st.altair_chart(
+                (scatter + labels).properties(height=280).configure_view(strokeWidth=0),
+                use_container_width=True,
+            )
 
     st.info(f"💡 **Latency vs Recall 요약:** {tradeoff['summary_text']}")
 
@@ -434,21 +753,32 @@ def _render_dashboard() -> None:
                 label = f"기타\n({', '.join(shown)} 등)" if shown else "기타"
                 rows.append({"형식": label, "개수": sum(n for _, n in rest)})
             fmt_df = pd.DataFrame(rows)
-            # 도넛(크게·안쪽 구멍 얇게) + 우측 범례 복원 + 각 조각에 개수 표기
+            # 도넛(크게·안쪽 구멍 얇게) + 단일 코발트 블루 토널 팔레트 + 우측 범례
             base = alt.Chart(fmt_df).encode(
                 theta=alt.Theta("개수:Q", stack=True),
                 color=alt.Color(
                     "형식:N",
-                    legend=alt.Legend(title="형식", orient="left", labelExpr="split(datum.label, '\\n')"),
+                    scale=alt.Scale(range=_BLUE_DONUT_RANGE),
+                    legend=alt.Legend(
+                        title="형식",
+                        orient="left",
+                        labelColor="#334155",
+                        titleColor="#0F172A",
+                        labelExpr="split(datum.label, '\\n')",
+                    ),
                 ),
                 tooltip=["형식", "개수"],
             )
             with st.container(border=True):
                 st.altair_chart(
                     (
-                        base.mark_arc(innerRadius=38, outerRadius=115)
-                        + base.mark_text(radius=133, fontSize=12).encode(text="개수:Q")
-                    ).properties(height=340),
+                        base.mark_arc(innerRadius=44, outerRadius=115, stroke="#FFFFFF", strokeWidth=2)
+                        + base.mark_text(radius=133, fontSize=12, color="#334155", fontWeight=600).encode(
+                            text="개수:Q"
+                        )
+                    )
+                    .properties(height=340)
+                    .configure_view(strokeWidth=0),
                     use_container_width=True,
                 )
         with right:
@@ -462,11 +792,29 @@ def _render_dashboard() -> None:
                         rows.append({"날짜": f"{int(k[5:7])}/{int(k[8:10])}", "누적 문서 수": cum})
                     # 날짜를 이산값(:O)으로 → 실제 색인일 수만큼만 눈금(하루 내 중복 눈금 방지)
                     st.altair_chart(
-                        alt.Chart(pd.DataFrame(rows)).mark_area(opacity=0.5, line=True).encode(
-                            x=alt.X("날짜:O", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
-                            y=alt.Y("누적 문서 수:Q", title=None),
+                        alt.Chart(pd.DataFrame(rows))
+                        .mark_area(
+                            color="#2563EB",
+                            opacity=0.14,
+                            line={"color": "#2563EB", "strokeWidth": 2},
+                            point={"color": "#2563EB", "filled": True, "size": 45},
+                        )
+                        .encode(
+                            x=alt.X(
+                                "날짜:O",
+                                sort=None,
+                                title=None,
+                                axis=alt.Axis(labelAngle=0, labelColor="#64748B", domainColor="#E2E8F0"),
+                            ),
+                            y=alt.Y(
+                                "누적 문서 수:Q",
+                                title=None,
+                                axis=alt.Axis(gridColor="#F1F5F9", labelColor="#64748B", domainColor="#E2E8F0"),
+                            ),
                             tooltip=["날짜", "누적 문서 수"],
-                        ).properties(height=340),
+                        )
+                        .properties(height=340)
+                        .configure_view(strokeWidth=0),
                         use_container_width=True,
                     )
                 else:
@@ -502,46 +850,55 @@ def _fmt_date(ts: datetime) -> str:
 _CHAT_STYLE = """<style>
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;height:100%;}
-body{display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;background:#b2c7d9;}
-.kk-hd{background:#9bb3c9;color:#1a1a1a;font-weight:700;padding:12px 15px;display:flex;align-items:center;gap:8px;font-size:15px;}
-.kk-dot{width:8px;height:8px;border-radius:50%;background:#25c366;}
-.kk-notice{background:rgba(0,0,0,.05);color:#556;font-size:11px;text-align:center;padding:6px 10px;}
-.kk-msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:9px;}
-.kk-row{display:flex;align-items:flex-start;gap:7px;}
+body{display:flex;flex-direction:column;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Pretendard','Malgun Gothic',sans-serif;background:#F8FAFC;color:#0F172A;}
+.kk-hd{background:#FFFFFF;color:#0F172A;font-weight:700;padding:12px 15px;display:flex;align-items:center;gap:8px;font-size:14px;border-bottom:1px solid #E2E8F0;letter-spacing:-0.015em;}
+.kk-dot{width:7px;height:7px;border-radius:50%;background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,.16);}
+.kk-notice{background:#F8FAFC;color:#64748B;font-size:11px;text-align:center;padding:6px 10px;border-bottom:1px solid #E2E8F0;}
+.kk-msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px;}
+.kk-row{display:flex;align-items:flex-start;gap:8px;}
 .kk-row.me{flex-direction:row-reverse;}
-.kk-av{width:30px;height:30px;flex:0 0 30px;border-radius:11px;background:#fff;display:grid;place-items:center;font-size:16px;}
-.kk-bub{max-width:74%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;word-break:break-word;color:#1a1a1a;}
-.kk-bub.bot{background:#fff;border-top-left-radius:4px;}
-.kk-bub.me{background:#fee500;border-top-right-radius:4px;}
-.kk-typing{color:#888;letter-spacing:3px;}
-.kk-date{align-self:center;background:rgba(0,0,0,.16);color:#fff;font-size:11px;border-radius:11px;padding:3px 11px;margin:4px auto;}
-.kk-time{align-self:flex-end;font-size:10px;color:#4d5a68;margin:0 3px 3px;white-space:nowrap;}
+.kk-av{width:28px;height:28px;flex:0 0 28px;border-radius:8px;background:#FFFFFF;border:1px solid #E2E8F0;display:grid;place-items:center;font-size:14px;}
+.kk-bub{max-width:78%;padding:10px 13px;border-radius:12px;font-size:13.5px;line-height:1.55;word-break:break-word;color:#0F172A;}
+.kk-bub.bot{background:#FFFFFF;border:1px solid #E2E8F0;border-top-left-radius:4px;}
+.kk-bub.me{background:#0F172A;color:#FFFFFF;border-top-right-radius:4px;}
+.kk-typing{color:#64748B;letter-spacing:3px;}
+.kk-date{align-self:center;background:#FFFFFF;color:#64748B;border:1px solid #E2E8F0;font-size:11px;font-weight:500;border-radius:999px;padding:2px 10px;margin:4px auto;}
+.kk-time{align-self:flex-end;font-size:10px;color:#94A3B8;margin:0 2px 3px;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .kk-src{margin-top:8px;font-size:12px;}
-.kk-src>summary{cursor:pointer;color:#1f7a4d;font-weight:600;}
-.kk-si{margin-top:4px;color:#333;}
-.kk-si b{color:#111;}
-.kk-cite{display:inline-block;background:#e0f2fe;color:#0369a1;font-weight:700;font-size:11px;padding:0 5px;border-radius:999px;margin:0 1px;vertical-align:baseline;text-decoration:none;cursor:pointer;}
-.kk-cite:hover{background:#bae6fd;}
-.kk-cite-jumpbar{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;}
-.kk-cite-chip{font-size:10.5px;padding:2px 7px;background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.kk-cite-chip.cited{background:#fef3c7;color:#92400e;border-color:#f59e0b;}
-.kk-cite-chip:hover{background:#e0f2fe;border-color:#0284c7;color:#0369a1;}
+.kk-src>summary{cursor:pointer;color:#475569;font-weight:600;font-size:11.5px;padding:2px 0;}
+.kk-src>summary:hover{color:#2563EB;}
+.kk-si{margin-top:4px;color:#334155;font-size:11.5px;}
+.kk-si b{color:#0F172A;}
+/* Perplexity 스타일 인라인 인용 숫자 배지 */
+.kk-cite,.kk-cite-link{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;font-weight:600;font-size:10.5px;line-height:1;margin:0 2px;vertical-align:middle;text-decoration:none;cursor:pointer;font-variant-numeric:tabular-nums;transition:background-color .15s ease,border-color .15s ease,color .15s ease;}
+.kk-cite:hover,.kk-cite-link:hover{background:#EFF6FF;border-color:#93C5FD;color:#2563EB;}
+/* 인용 점프 칩 바 */
+.kk-cite-jumpbar{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;}
+.kk-cite-chip{display:inline-flex;align-items:center;gap:5px;height:auto;padding:3px 8px 3px 4px;border-radius:999px;font-size:11px;font-weight:500;background:#FFFFFF;color:#334155;border:1px solid #E2E8F0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kk-cite-chip .kk-cite-num{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:999px;background:#F1F5F9;color:#475569;font-size:10px;font-weight:700;flex:0 0 16px;font-variant-numeric:tabular-nums;}
+.kk-cite-chip .kk-cite-chip-fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kk-cite-chip.cited{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE;}
+.kk-cite-chip.cited .kk-cite-num{background:#2563EB;color:#FFFFFF;}
+.kk-cite-chip:hover{background:#EFF6FF;border-color:#93C5FD;color:#2563EB;}
+.kk-cite-chip:hover .kk-cite-num{background:#2563EB;color:#FFFFFF;}
+/* 근거 카드 */
 .kk-cite-list{display:flex;flex-direction:column;gap:6px;margin-top:6px;}
-.kk-cite-card{border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;padding:4px 7px;transition:box-shadow .2s,border-color .2s,background-color .2s;}
-.kk-cite-card.cited{background:#fffbeb;border-color:#f59e0b;border-left:3px solid #f59e0b;}
-.kk-cite-card.active{border-color:#0284c7;background:#f0f9ff;box-shadow:0 0 0 2px rgba(2,132,199,.35);}
-.kk-cite-card.flash{box-shadow:0 0 0 3px #0284c7;}
-.kk-cite-card summary{cursor:pointer;display:flex;align-items:center;gap:4px;flex-wrap:wrap;list-style:none;font-size:11.5px;color:#1e293b;}
+.kk-cite-card{border:1px solid #E2E8F0;border-radius:10px;background:#FFFFFF;padding:6px 9px;transition:box-shadow .18s ease,border-color .18s ease,background-color .18s ease;}
+.kk-cite-card.cited{background:#F8FAFC;border-color:#CBD5E1;border-left:2px solid #2563EB;}
+.kk-cite-card.active{border-color:#2563EB;background:#EFF6FF;box-shadow:0 0 0 2px rgba(37,99,235,.18);}
+.kk-cite-card.flash{box-shadow:0 0 0 3px rgba(37,99,235,.35);}
+.kk-cite-card summary{cursor:pointer;display:flex;align-items:center;gap:5px;flex-wrap:wrap;list-style:none;font-size:11.5px;color:#0F172A;}
 .kk-cite-card summary::-webkit-details-marker{display:none;}
-.kk-cite-fn{font-weight:700;color:#0f172a;word-break:break-all;}
-.kk-score{margin-left:auto;font-size:10.5px;color:#475569;background:rgba(15,23,42,.06);padding:1px 6px;border-radius:999px;}
-.kk-cited-tag{font-size:10px;font-weight:700;color:#92400e;background:#fde68a;padding:1px 5px;border-radius:999px;}
-.kk-cite-body{margin-top:5px;padding-top:5px;border-top:1px dashed #cbd5e1;font-size:11.5px;line-height:1.45;color:#334155;}
-.kk-cite-meta{font-size:10.5px;color:#4f46e5;margin-bottom:3px;font-weight:600;}
+.kk-cite-card summary .kk-cite-num{min-width:18px;height:18px;margin:0;}
+.kk-cite-fn{font-weight:600;color:#0F172A;word-break:break-all;}
+.kk-score{margin-left:auto;font-size:10.5px;color:#64748B;background:#F1F5F9;border:1px solid #E2E8F0;padding:1px 6px;border-radius:999px;font-variant-numeric:tabular-nums;}
+.kk-cited-tag{font-size:10px;font-weight:600;color:#2563EB;background:#EFF6FF;border:1px solid #BFDBFE;padding:1px 6px;border-radius:999px;}
+.kk-cite-body{margin-top:6px;padding-top:6px;border-top:1px solid #E2E8F0;font-size:11.5px;line-height:1.5;color:#334155;}
+.kk-cite-meta{font-size:10.5px;color:#64748B;margin-bottom:4px;font-weight:500;}
 .kk-cite-snip{white-space:pre-wrap;word-break:break-word;}
-.kk-cite-snip mark{background:#fef08a;color:#111;padding:0 2px;border-radius:2px;}
-.kk-msgs::-webkit-scrollbar{width:8px;}
-.kk-msgs::-webkit-scrollbar-thumb{background:rgba(0,0,0,.28);border-radius:4px;}
+.kk-cite-snip mark{background:#DBEAFE;color:#0F172A;padding:0 2px;border-radius:2px;font-weight:600;}
+.kk-msgs::-webkit-scrollbar{width:6px;}
+.kk-msgs::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:4px;}
 </style>"""
 
 # 마지막 '내가 보낸' 메시지를 맨 위로 올려서 그 아래로 답을 보게 한다 + 인용 배지 클릭 시 근거 카드 열기
@@ -636,8 +993,13 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
 
 
 # ─────────────────────────── 사이드바 (텍스트 클릭 메뉴) ───────────────────────────
-st.sidebar.title("🔎 DoXA")
-st.sidebar.caption("Enterprise AI Search")
+st.sidebar.markdown(
+    '<div class="doxa-brand">'
+    '<div class="doxa-brand-title"><span class="doxa-brand-dot"></span>DoXA</div>'
+    '<div class="doxa-brand-sub">Enterprise Knowledge Search</div>'
+    "</div>",
+    unsafe_allow_html=True,
+)
 for key, label in PAGES.items():
     if st.sidebar.button(
         label,
@@ -737,7 +1099,7 @@ elif st.session_state.page == "se":
             st.markdown("🔤 **키워드 검색** — 입력한 단어가 *그대로* 든 문장만. 정확한 용어·파일명에 강해요.")
             st.caption("예) `매출` → **‘매출’이 그대로 든** 문장만 (동의어·오타는 못 잡음)")
         st.markdown(
-            "📋 **결과 = 검색어가 든 문장(노란 강조) + 파일명 목록.** "
+            "📋 **결과 = 검색어가 든 문장(하이라이트 강조) + 파일명 목록.** "
             "각 결과의 **📄 미리보기**로 그 문서 전체를 볼 수 있어요."
         )
         st.caption("💬 정리된 ‘답’이 필요하면 검색이 아니라 → 🤖 AI 도우미  ·  🔍 검색 또는 Enter로 실행")
