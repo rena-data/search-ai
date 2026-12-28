@@ -10,14 +10,16 @@
 > 📌 개인 학습/포트폴리오 프로젝트 · **전 구간 로컬/무료(비용 0)** · 온프레미스(데이터 외부 유출 0) 지향.
 
 **핵심 프로덕션 기능:**
-- **10개 포맷 로컬 파서 + 레이아웃 보존 OCR** (`DOXA_OCR_PRESERVE_LAYOUT`) · 스캔 PDF 병렬/배치 OCR
+- **사내 지식 커넥터 프레임워크** (`doxa/connectors/`, `/connectors/status` · `/connectors/sync`): Notion · Slack · 로컬 폴더 SHA-256 증분·삭제 동기화, 루트 폴더 ACL 상속, CP949 인코딩 폴백, 숨김 폴더 자동 제외
+- **10개 포맷 로컬 파서 + 레이아웃 보존 OCR + 표 보존 청킹** (`DOXA_OCR_PRESERVE_LAYOUT`, 스캔 PDF 병렬/배치 OCR, 마크다운 표 헤더 보존 청킹 `doxa/chunking.py`)
+- **멀티턴 RAG 고도화** (`doxa/services/rag.py`): 대화 이력 기반 Query Rewriting · 저신뢰도 응답 시 자동 재검색 · SSE 실시간 스트리밍(`/ask/stream`)
+- **Fancy Enterprise Knowledge Search UI** (`ui/streamlit_app.py`, `ui/helpers.py`): `DX` 코발트 모노그램 로그인 · 비겹침 사이드바 · 코발트 KPI/필 탭 · 인용 `[N]` 클릭 시 원문 `<mark>` 하이라이트 검증 패널 · 포맷/부서 필터 칩 · 4-Way 벤치마크 탭
 - **4-Way 검색 품질 정량 평가 CI 벤치마크** (32 Golden QA · 12 문서 코퍼스)
 - **FastAPI 엔터프라이즈 인증 & ACL/RBAC** (API Key · HS256 JWT · 선택적 OIDC/JWKS RS256 `doxa/api/oidc.py` + ES 네이티브 `knn.filter`)
 - **ACL 격리 스레드 안전 LRU/TTL 쿼리 캐시** (`doxa/core/cache.py`, 단조 `generation` 가드 · 문서 변경 시 자동 무효화)
-- **SSE 실시간 스트리밍(`/ask/stream`) + UI 클릭형 `[1]` 인용 인스펙터 · 포맷/부서 필터 칩 · 4-Way 벤치마크 탭**
 - **폴더 증분 색인 v2 MD5 Manifest** (`--prefix-root` 다중 루트 충돌 방지 · 삭제 동기화 · 내용 중복 방지)
 - **오프라인 1,000+ 문서 스케일 벤치마크 CLI** (`scripts/benchmark_scale.py`, `--history-file` 회귀 Δ 추적)
-- **품질 게이트:** `pytest` **120 passed** (10 integration skipped) · `ruff` **0 errors** · GitHub Actions CI + Eval 잡
+- **품질 게이트:** `pytest` **138 passed, 10 skipped** · `ruff` **0 errors** · GitHub Actions CI + Eval 잡
 
 ## 🖼️ 화면
 | 대시보드 | 문서 목록 · 미리보기 | AI 답변(RAG) |
@@ -48,8 +50,8 @@ Elasticsearch/Ollama 없이 결정론적으로 전처리(`clean_text`) · MD5 �
 | 피크 메모리 (`tracemalloc`) | **27.2 MiB** |
 
 ### 3) 코드 품질 & CI
-- **테스트:** `pytest` **120 passed** (ES/Ollama 통합 테스트 10건은 로컬/CI 환경에 따라 자동 skip)
-- **정적 분석:** `ruff check doxa scripts tests ui` **0 errors**
+- **테스트:** `pytest` **138 passed, 10 skipped** (ES/Ollama 통합 테스트 10건은 로컬/CI 환경에 따라 자동 skip)
+- **정적 분석:** `ruff check .` **0 errors**
 - **GitHub Actions (`.github/workflows/ci.yml`):** Push/PR 시 `test`(ruff + Tesseract OCR 포함 pytest), 주간 스케줄 및 수동 실행 시 `eval-retrieval`(ES nori 컨테이너 기동 + 4-Way MRR 게이트) 자동 수행
 
 ---
@@ -77,17 +79,17 @@ Python 자동화·Streamlit 경험은 있지만 **OCR · Elasticsearch · Docume
 
 ```mermaid
 flowchart LR
-    U[👤 사용자] --> ST[Streamlit UI<br/>필터 칩 · 인용 인스펙터]
+    U[👤 사용자] --> ST[Fancy Enterprise UI<br/>필터 칩 · 원문 하이라이트 검증 패널]
     ST --> API[FastAPI<br/>API Key / JWT / OIDC]
 
-    subgraph Ingest["📥 색인 파이프라인"]
+    subgraph Ingest["📥 색인 · 커넥터 파이프라인"]
       direction TB
-      P[10-Format Parser] --> O[OCR · Layout] --> C[Clean & MD5 Dedup] --> CH[Chunking] --> E[Embedding · ko-sroberta] --> ES[(Elasticsearch<br/>nori + knn.filter ACL)]
+      CN[Connectors<br/>Notion · Slack · Local SHA-256] --> P[10-Format Parser] --> O[OCR · Layout] --> C[Clean & Dedup] --> CH[Table-Aware Chunking] --> E[Embedding · ko-sroberta] --> ES[(Elasticsearch<br/>nori + knn.filter ACL)]
     end
 
-    subgraph Query["💬 질의 · 캐시 · RAG"]
+    subgraph Query["💬 질의 · 캐시 · 멀티턴 RAG"]
       direction TB
-      QC[ACL-Isolated<br/>LRU/TTL Cache] --> R[Top-K Retrieval<br/>BM25 + Dense + RRF + Rerank] --> PR[Prompt + Citations] --> LLM[LLM · Ollama] --> A[SSE Stream / Answer]
+      QC[ACL-Isolated<br/>LRU/TTL Cache] --> RW[Query Rewriting<br/>& Auto-Retry] --> R[Top-K Retrieval<br/>BM25 + Dense + RRF + Rerank] --> PR[Prompt + Citations] --> LLM[LLM · Ollama] --> A[SSE Stream / Answer]
     end
 
     API --> Ingest
@@ -108,6 +110,9 @@ flowchart LR
 | **PR #3** | 폴더 증분 색인 v2 MD5 manifest · `--prefix-root` · 레이아웃 보존 OCR(`DOXA_OCR_PRESERVE_LAYOUT`) | ✅ 완료 |
 | **PR #4** | 오프라인 1,000+ 문서 스케일 벤치마크(`scripts/benchmark_scale.py`) · 외부 IdP OIDC/JWKS RS256 검증(`doxa/api/oidc.py`) | ✅ 완료 |
 | **PR #5** | ACL 격리 LRU/TTL 쿼리 캐시(`doxa/core/cache.py`, `generation` 가드), 벤치마크 `--history-file` Δ 추적, UI 포맷/부서 필터 칩 & 클릭형 `[1]` 인용 점프 | ✅ 완료 |
+| **PR #9** | 사내 지식 커넥터 프레임워크(`doxa/connectors/`, Notion/Slack/로컬 폴더 SHA-256 증분·삭제 동기화 · 루트 폴더 ACL 상속 · CP949 폴백 · 숨김 폴더 제외), 표 보존 청킹(`doxa/chunking.py`), 멀티턴 Query Rewriting & 저신뢰도 자동 재검색(`doxa/services/rag.py`), 인용 `[N]` 원문 `<mark>` 하이라이트 검증 패널(`ui/helpers.py`, `ui/streamlit_app.py`) | ✅ 완료 |
+| **PR #10** | 오픈소스 라이선스 **AGPL-3.0** 전환 (`LICENSE` 및 배지/문서 동기화) | ✅ 완료 |
+| **PR #11** | Fancy Enterprise Knowledge Search UI 업그레이드 (`DX` 코발트 모노그램 로그인 · 비겹침 사이드바 · 코발트 KPI/필 탭) | ✅ 완료 |
 
 상세 백로그: [docs/backlog.md](docs/backlog.md)
 
@@ -128,8 +133,8 @@ SentenceTransformers(ko-sroberta 임베딩 + cross-encoder 재랭킹) · Ollama(
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 
-pytest                              # 단위/기능 테스트 (120 passed, 10 integration skipped)
-ruff check doxa scripts tests ui    # 린트 검사 (0 errors)
+pytest                              # 단위/기능 테스트 (138 passed, 10 skipped)
+ruff check .                        # 린트 검사 (0 errors)
 python scripts/generate_samples.py  # data/samples/ 에 포맷별 샘플 생성(파서 확인용)
 uvicorn doxa.main:app --reload      # ① API (터미널1) → http://localhost:8000/docs
 streamlit run ui/streamlit_app.py   # ② UI  (터미널2) → http://localhost:8501
@@ -170,6 +175,12 @@ curl -G localhost:8000/ask --data-urlencode "q=매출 어때?"        # RAG: 인
 curl -N -G localhost:8000/ask/stream --data-urlencode "q=매출 어때?"  # SSE 실시간 스트리밍(sources → token → done)
 curl localhost:8000/document/문서.pdf                            # 문서 청크 조회
 curl -X DELETE localhost:8000/document/문서.pdf                  # 문서 삭제 (복구: POST /restore)
+
+# 사내 지식 커넥터 증분 동기화 (Notion / Slack / 로컬 폴더 SHA-256)
+curl localhost:8000/connectors/status                            # 커넥터 동기화 상태 조회
+curl -X POST localhost:8000/connectors/sync \
+  -H "Content-Type: application/json" \
+  -d '{"connector_type":"local_folder","path":"data/inbox","dry_run":true}'  # Dry-run / 증분 동기화
 
 # FastAPI 인증 활성화 시 (DOXA_API_AUTH_ENABLED=true)
 curl -X POST localhost:8000/auth/token \
@@ -228,23 +239,29 @@ python -m scripts.benchmark_scale --docs 1000 --queries 50 --history-file eval/s
 ## 📁 구조
 ```
 doxa/              # 애플리케이션 패키지
-  api/             # FastAPI 앱 팩토리 · OIDC/JWKS 검증(oidc.py) · 의존성 · 라우트(auth/health/documents/search)
+  api/             # FastAPI 앱 팩토리 · OIDC/JWKS 검증(oidc.py) · 의존성 · 라우트(auth/connectors/health/documents/search)
+  connectors/      # 사내 지식 커넥터 프레임워크(Notion/Slack/로컬 폴더 SHA-256 증분·삭제 동기화 · 루트 폴더 ACL 상속 · CP949 폴백 · 숨김 폴더 제외)
   core/            # 설정(config.py) · 인증/ACL(auth.py) · ACL 격리 쿼리 캐시(cache.py) · 로깅 · 예외
   eval/            # 검색 품질 정량 지표(Recall@K · MRR@K · NDCG@K · Latency P50/P95)
-  schemas/         # Pydantic 경계 계약
+  schemas/         # Pydantic 경계 계약 (커넥터 · 문서 · 검색 · RAG)
   models/          # 핵심 모델/엔티티 (ParsedDocument · Chunk)
   parsers/         # 포맷별 파서 10종(PDF/DOCX/PPTX/XLSX/CSV/MD/HWP/IPYNB/TXT/이미지) + 레지스트리
   ocr/             # OCR 엔진(Tesseract · 레이아웃 보존) + 후처리
   preprocess.py    # 텍스트 정리(특수문자·공백·머리글/바닥글·중복 제거)
-  chunking.py      # 청킹(슬라이딩 윈도우, 문자 기준·overlap)
+  chunking.py      # 표(Table) 보존 청킹(마크다운 표 헤더 유지 · 슬라이딩 윈도우/overlap)
   embedding.py     # 임베딩(ko-sroberta, 로컬)
   rerank.py        # Cross-Encoder 재랭킹
   llm.py           # 로컬 LLM(Ollama) 호출 및 스트리밍
   search/          # Elasticsearch 색인 · BM25 · Dense · RRF 하이브리드 · knn.filter ACL
-  services/        # 유스케이스(업로드 색인 파이프라인 · 검색/RAG 스트리밍 오케스트레이션)
-ui/                # Streamlit UI (streamlit_app.py · helpers.py: 필터 칩 · 인용 인스펙터 · 벤치마크 탭)
+  services/        # 유스케이스(업로드 색인 파이프라인 · 멀티턴 Query Rewriting & 저신뢰도 자동 재검색 RAG rag.py)
+ui/                # Fancy Enterprise Knowledge Search Streamlit UI (streamlit_app.py · helpers.py: DX 모노그램 로그인 · 코발트 KPI/필 탭 · 원문 <mark> 하이라이트 검증 패널 · 벤치마크 탭)
 eval/              # 평가 코퍼스(12 문서) · 골든 QA(32 문항 JSONL)
 scripts/           # 샘플 생성기 · 검색 데모 · 폴더 자동색인(ingest_folder) · 4-Way 평가(eval_retrieval) · 스케일 벤치마크(benchmark_scale)
 docs/              # 아키텍처 · ADR · 백로그 · 스크린샷
-tests/             # pytest (120 passed, 10 integration skipped)
+tests/             # pytest (138 passed, 10 skipped)
 ```
+
+---
+
+## 📄 라이선스
+이 프로젝트는 **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)** 라이선스 하에 배포됩니다.
