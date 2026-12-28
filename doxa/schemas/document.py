@@ -73,6 +73,8 @@ class Citation(BaseModel):
 
 class AskResponse(BaseModel):
     question: str
+    rewritten_query: str | None = None
+    retrieval_retried: bool = False
     answer: str
     files: list[FileMatch] = []   # 질문 키워드가 매칭된 파일(정확한 구조화 데이터)
     sources: list[SearchHit]

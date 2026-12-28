@@ -241,10 +241,118 @@ def linkify_citations_html(
         return (
             f'<a class="kk-cite kk-cite-link" href="#cite-{msg_id}-{num}" '
             f'data-cite-target="cite-{msg_id}-{num}" '
+            f'data-verify-target="verify-{msg_id}-{num}" '
             f'title="근거 [{num}]로 이동" aria-label="근거 {num}로 이동">{num}</a>'
         )
 
     return re.sub(r"\[(\d+)\]", _repl, escaped_text)
+
+
+_CONNECTOR_LABELS: dict[str, str] = {
+    "notion_export": "Notion Export",
+    "slack_export": "Slack Export",
+    "local_folder": "Local Workspace",
+}
+
+
+def infer_connector_source(
+    filename: str | None,
+    entry: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    """문서 메타데이터 또는 경로 접두사에서 커넥터 출처(유형 라벨, 워크스페이스/채널)를 추론한다."""
+    info = entry or {}
+    explicit_type = str(info.get("connector_type") or "").strip().lower()
+    explicit_source = str(info.get("source_name") or "").strip()
+    if explicit_type:
+        label = _CONNECTOR_LABELS.get(explicit_type, explicit_type)
+        return label, explicit_source or "connected"
+
+    raw = str(filename or "").strip().replace("\\", "/")
+    parts = [p for p in raw.split("/") if p]
+    if parts:
+        head = parts[0].lower()
+        if head == "notion":
+            return "Notion Export", parts[1] if len(parts) > 1 else "workspace"
+        if head == "slack":
+            if len(parts) >= 4:
+                ws, ch = parts[1], parts[2]
+                ch_label = ch if ch.startswith("#") else f"#{ch}"
+                return "Slack Export", f"{ws} · {ch_label}"
+            ch = parts[1] if len(parts) > 1 else "channel"
+            return "Slack Export", ch if ch.startswith("#") else f"#{ch}"
+        if head == "local":
+            return "Local Workspace", parts[1] if len(parts) > 1 else "folder"
+    return "Direct Upload", (parts[0] if len(parts) > 1 else "uploaded")
+
+
+def find_matched_terms(text: str, query: str | None) -> list[str]:
+    """질문 토큰 중 원문 발췌에 실제로 매칭된 검색어 목록을 반환한다."""
+    if not text or not query or not query.strip():
+        return []
+    lower_text = text.lower()
+    seen: set[str] = set()
+    matched: list[str] = []
+    for raw_tok in re.split(r"\s+", query.strip()):
+        tok = raw_tok.strip()
+        if not tok:
+            continue
+        low = tok.lower()
+        if low in seen:
+            continue
+        if low in lower_text:
+            seen.add(low)
+            matched.append(tok)
+    return matched
+
+
+def render_citation_verification_panel_html(
+    entry: dict[str, Any],
+    *,
+    index: int,
+    query: str | None = None,
+    msg_id: int = 0,
+    active: bool = True,
+) -> str:
+    """선택한 인용 `[N]`의 원문 근거 하이라이트 검증 패널 HTML을 생성한다.
+
+    매칭된 질문 키워드 하이라이트(`<mark>`), 문서 ACL/부서 배지, 커넥터 출처 정보를 함께 표시한다.
+    """
+    filename = str(entry.get("filename") or "unknown")
+    fname_esc = html.escape(filename)
+    score_str = format_score(entry.get("score"))
+    raw_text = str(entry.get("text") or entry.get("snippet") or "")
+    excerpt = snippet(raw_text, query, width=320)
+    highlighted_excerpt = highlight_terms_html(excerpt, query)
+    acl_html = render_acl_badges_html(entry.get("department"), entry.get("access_roles"))
+    conn_label, conn_source = infer_connector_source(filename, entry)
+    conn_html = (
+        f'<span class="kk-verify-conn">🔌 {html.escape(conn_label)} · '
+        f"{html.escape(conn_source)}</span>"
+    )
+    matched_terms = find_matched_terms(excerpt, query)
+    if matched_terms:
+        term_chips = "".join(
+            f'<span class="kk-verify-term">{html.escape(t)}</span>' for t in matched_terms[:8]
+        )
+        terms_html = f'<div class="kk-verify-terms">🎯 매칭 키워드: {term_chips}</div>'
+    else:
+        terms_html = ""
+
+    active_cls = " active" if active else ""
+    return (
+        f'<section id="verify-{msg_id}-{index}" class="kk-verify-panel{active_cls}" '
+        f'data-verify-group="verify-group-{msg_id}" data-verify-idx="{index}">'
+        f'<div class="kk-verify-head">'
+        f'<span class="kk-verify-title">🔍 원문 근거 하이라이트 검증 패널</span>'
+        f'<span class="kk-cite kk-cite-num">{index}</span>'
+        f'<span class="kk-score">score {score_str}</span>'
+        f"</div>"
+        f'<div class="kk-verify-file">📄 {fname_esc}</div>'
+        f'<div class="kk-verify-meta">{conn_html}{acl_html}</div>'
+        f"{terms_html}"
+        f'<div class="kk-verify-excerpt">{highlighted_excerpt}</div>'
+        f"</section>"
+    )
 
 
 def render_citation_inspector_html(
@@ -273,6 +381,8 @@ def render_citation_inspector_html(
             "score": s.get("score") if s.get("score") is not None else (c_info.get("score") if c_info else None),
             "department": s.get("department"),
             "access_roles": s.get("access_roles"),
+            "connector_type": s.get("connector_type"),
+            "source_name": s.get("source_name"),
         }
         entries.append((idx, merged, idx in cited_map))
 
@@ -298,8 +408,10 @@ def render_citation_inspector_html(
         return ""
 
     cited_count = sum(1 for _, _, is_cited in entries if is_cited)
+    default_verify_idx = next((idx for idx, _, is_cited in entries if is_cited), entries[0][0])
     jump_chips: list[str] = []
     cards: list[str] = []
+    verify_panels: list[str] = []
     for idx, entry, is_cited in entries:
         fname = html.escape(str(entry["filename"]))
         short_fn = html.escape(str(entry["filename"]).rsplit("/", 1)[-1])
@@ -311,9 +423,19 @@ def render_citation_inspector_html(
         cited_tag = '<span class="kk-cited-tag">인용됨</span>' if is_cited else ""
         jump_chips.append(
             f'<a class="kk-cite kk-cite-chip{cited_cls}" href="#cite-{msg_id}-{idx}" '
-            f'data-cite-target="cite-{msg_id}-{idx}" title="{fname}">'
+            f'data-cite-target="cite-{msg_id}-{idx}" '
+            f'data-verify-target="verify-{msg_id}-{idx}" title="{fname}">'
             f'<span class="kk-cite-num">{idx}</span>'
             f'<span class="kk-cite-chip-fn">{short_fn}</span></a>'
+        )
+        verify_panels.append(
+            render_citation_verification_panel_html(
+                entry,
+                index=idx,
+                query=query,
+                msg_id=msg_id,
+                active=(idx == default_verify_idx),
+            )
         )
         meta_parts: list[str] = []
         if entry.get("department"):
@@ -337,8 +459,12 @@ def render_citation_inspector_html(
     outer_open = " open" if cited_count > 0 else ""
     summary_tail = f" (인용 {cited_count}건)" if cited_count > 0 else ""
     jumpbar_html = f'<div class="kk-cite-jumpbar">{"".join(jump_chips)}</div>'
+    verify_wrap_html = (
+        f'<div class="kk-verify-wrap" id="verify-group-{msg_id}">{"".join(verify_panels)}</div>'
+    )
     return (
         f"{jumpbar_html}"
+        f"{verify_wrap_html}"
         f'<details class="kk-src"{outer_open}>'
         f"<summary>📎 근거 {len(entries)}건{summary_tail}</summary>"
         f'<div class="kk-cite-list">{"".join(cards)}</div>'
