@@ -29,6 +29,22 @@ def _clean_notion_stem(name: str) -> str:
     return _NOTION_ID_RE.sub("", name).strip() or name
 
 
+def _has_hidden_part(rel: Path) -> bool:
+    """상대 경로의 모든 세그먼트 중 숨김 파일/디렉터리(`.git`, `.archive` 등)가 있는지 확인한다."""
+    return any(part.startswith(".") for part in rel.parts)
+
+
+def _read_text_with_fallback(path: Path) -> str:
+    """UTF-8(BOM 포함)을 우선 시도하고 CP949/EUC-KR 폴백 후 최종 replace 디코딩한다."""
+    raw = path.read_bytes()
+    for encoding in ("utf-8-sig", "utf-8", "cp949", "euc-kr"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
 def _format_slack_ts(raw_ts: str | float | None) -> str:
     if raw_ts is None:
         return ""
@@ -64,20 +80,25 @@ class NotionExportConnector(KnowledgeConnector):
             return []
         docs: list[ConnectorDocument] = []
         for path in sorted(self.root_path.rglob("*")):
-            if not path.is_file() or path.name.startswith("."):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(self.root_path)
+            if _has_hidden_part(rel):
                 continue
             if path.suffix.lower() not in {".md", ".markdown", ".csv"}:
                 continue
-            rel = path.relative_to(self.root_path)
             cleaned_parts = [
                 _clean_notion_stem(p) for p in rel.parts[:-1]
             ] + [f"{_clean_notion_stem(path.stem)}{path.suffix.lower()}"]
             rel_logical = "/".join(cleaned_parts)
-            text = path.read_text(encoding="utf-8", errors="replace").strip()
+            display_title = _clean_notion_stem(path.stem)
+            text = _read_text_with_fallback(path).strip()
             if not text:
                 continue
+            root_clean = _clean_notion_stem(self.root_path.name)
+            acl_target = f"{root_clean}/{rel_logical}" if root_clean else rel_logical
             dept, acl_groups = map_source_acl(
-                rel_logical,
+                acl_target,
                 connector_type=self.connector_type,
                 acl_rules=self.acl_rules,
                 default_groups=self.default_groups,
@@ -85,14 +106,19 @@ class NotionExportConnector(KnowledgeConnector):
             docs.append(
                 ConnectorDocument(
                     external_id=f"notion:{self.source_name}:{rel.as_posix()}",
-                    filename=f"notion/{self.source_name}/{rel_logical}",
+                    filename=f"notion/{self.source_name}/{rel.as_posix()}",
                     connector_type=self.connector_type,
                     source_name=self.source_name,
+                    title=display_title,
                     content=text,
                     source_path=str(path),
                     department=dept,
                     acl_groups=acl_groups,
-                    metadata={"relative_path": rel.as_posix()},
+                    metadata={
+                        "relative_path": rel.as_posix(),
+                        "display_path": rel_logical,
+                        "title": display_title,
+                    },
                     updated_at=datetime.fromtimestamp(
                         path.stat().st_mtime, tz=timezone.utc
                     ).isoformat(),
@@ -161,6 +187,8 @@ class SlackExportConnector(KnowledgeConnector):
                 default_groups=self.default_groups,
             )
             for day_file in sorted(channel_dir.glob("*.json")):
+                if day_file.name.startswith("."):
+                    continue
                 try:
                     messages = json.loads(day_file.read_text(encoding="utf-8"))
                 except (OSError, json.JSONDecodeError):
@@ -187,14 +215,19 @@ class SlackExportConnector(KnowledgeConnector):
                 docs.append(
                     ConnectorDocument(
                         external_id=f"slack:{self.source_name}:{channel_name}/{day_file.name}",
-                        filename=f"slack/{channel_name}/{day_file.stem}.md",
+                        filename=f"slack/{self.source_name}/{channel_name}/{day_file.stem}.md",
                         connector_type=self.connector_type,
-                        source_name=f"#{channel_name}",
+                        source_name=self.source_name,
+                        title=f"#{channel_name} ({day_file.stem})",
                         content=content,
                         source_path=str(day_file),
                         department=dept,
                         acl_groups=acl_groups,
-                        metadata={"channel": channel_name, "message_count": msg_count},
+                        metadata={
+                            "workspace": self.source_name,
+                            "channel": channel_name,
+                            "message_count": msg_count,
+                        },
                         updated_at=datetime.fromtimestamp(
                             day_file.stat().st_mtime, tz=timezone.utc
                         ).isoformat(),
@@ -225,7 +258,7 @@ class LocalFolderConnector(KnowledgeConnector):
 
     def _read_content(self, path: Path) -> str:
         if path.suffix.lower() in _TEXT_EXTS:
-            return path.read_text(encoding="utf-8", errors="replace").strip()
+            return _read_text_with_fallback(path).strip()
         try:
             parsed = parse_document(path)
             return preprocess_pages(parsed.pages).strip()
@@ -236,15 +269,20 @@ class LocalFolderConnector(KnowledgeConnector):
         if not self.root_path.is_dir():
             return []
         docs: list[ConnectorDocument] = []
+        root_name = self.root_path.name
         for path in sorted(self.root_path.rglob("*")):
-            if not path.is_file() or path.name.startswith("."):
+            if not path.is_file():
                 continue
-            rel = path.relative_to(self.root_path).as_posix()
+            rel_path = path.relative_to(self.root_path)
+            if _has_hidden_part(rel_path):
+                continue
+            rel = rel_path.as_posix()
             text = self._read_content(path)
             if not text:
                 continue
+            acl_target = f"{root_name}/{rel}" if root_name else rel
             dept, acl_groups = map_source_acl(
-                rel,
+                acl_target,
                 connector_type=self.connector_type,
                 acl_rules=self.acl_rules,
                 default_groups=self.default_groups,
@@ -325,3 +363,11 @@ def ingest_connector_document(doc: ConnectorDocument) -> dict[str, Any]:
     )
     invalidate_query_cache()
     return {"filename": doc.filename, "chunk_count": n}
+
+
+def delete_connector_document(filename: str) -> int:
+    """소스에서 삭제된 커넥터 문서의 모든 청크를 Elasticsearch에서 제거한다."""
+    settings = get_settings()
+    deleted = delete_document(get_client(), settings.es_index, filename)
+    invalidate_query_cache()
+    return deleted

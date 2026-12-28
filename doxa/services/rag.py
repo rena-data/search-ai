@@ -237,8 +237,8 @@ def _needs_context_rewrite(query: str) -> bool:
     return False
 
 
-def _recent_topic_anchor(history: list[dict], max_turns: int = 3) -> str:
-    """최근 대화 이력에서 가장 구체적인 주제어 구문을 추출한다."""
+def _recent_topic_anchor(history: list[dict], max_turns: int = 5) -> str:
+    """최근 대화 이력에서 문맥 의존 후속 질문을 건너뛰고 가장 구체적인 주제어 구문을 추출한다."""
     user_turns: list[str] = []
     source_names: list[str] = []
     for turn in reversed(history[-(max_turns * 2) :]):
@@ -254,7 +254,15 @@ def _recent_topic_anchor(history: list[dict], max_turns: int = 3) -> str:
                 if stem and stem not in source_names:
                     source_names.append(stem)
 
+    # 1) 독립적인(후속 지시어가 아닌) 최근 사용자 질문에서 주제어 우선 추출
     for ut in user_turns:
+        if _needs_context_rewrite(ut):
+            continue
+        terms = _extract_topic_terms(ut, max_terms=4)
+        if terms:
+            return " ".join(terms)
+    # 2) 독립 질문이 없다면 가장 이른 사용자 턴에서 핵심어 폴백
+    for ut in reversed(user_turns):
         terms = _extract_topic_terms(ut, max_terms=4)
         if terms:
             return " ".join(terms)

@@ -11,6 +11,7 @@ from doxa.connectors import (
     SUPPORTED_CONNECTOR_TYPES,
     SyncState,
     create_connector,
+    delete_connector_document,
     ingest_connector_document,
 )
 from doxa.core.auth import Principal
@@ -71,6 +72,7 @@ def connector_sync(
         state,
         dry_run=req.dry_run,
         ingest_fn=None if req.dry_run else ingest_connector_document,
+        delete_fn=None if req.dry_run else delete_connector_document,
     )
     payload = report.to_dict()
     return ConnectorSyncResponse(
@@ -81,6 +83,7 @@ def connector_sync(
         added=payload["added"],
         updated=payload["updated"],
         skipped=payload["skipped"],
+        deleted=payload["deleted"],
         failed=payload["failed"],
         synced_at=payload["synced_at"],
         items=[ConnectorSyncItem(**item) for item in payload["items"]],

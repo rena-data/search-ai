@@ -17,6 +17,7 @@ from doxa.connectors.local_workspace import (
     NotionExportConnector,
     SlackExportConnector,
     create_connector,
+    delete_connector_document,
     ingest_connector_document,
 )
 
@@ -31,6 +32,7 @@ __all__ = [
     "SyncReport",
     "SyncState",
     "create_connector",
+    "delete_connector_document",
     "ingest_connector_document",
     "map_source_acl",
     "sha256_text",

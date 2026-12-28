@@ -30,7 +30,7 @@ class ConnectorSyncRequest(BaseModel):
 class ConnectorSyncItem(BaseModel):
     external_id: str
     filename: str
-    action: Literal["add", "update", "skip", "failed"]
+    action: Literal["add", "update", "skip", "delete", "failed"]
     content_hash: str
     department: str | None = None
     acl_groups: list[str] = Field(default_factory=list)
@@ -46,6 +46,7 @@ class ConnectorSyncResponse(BaseModel):
     added: int
     updated: int
     skipped: int
+    deleted: int = 0
     failed: int
     synced_at: str
     items: list[ConnectorSyncItem] = Field(default_factory=list)

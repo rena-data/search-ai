@@ -274,6 +274,10 @@ def infer_connector_source(
         if head == "notion":
             return "Notion Export", parts[1] if len(parts) > 1 else "workspace"
         if head == "slack":
+            if len(parts) >= 4:
+                ws, ch = parts[1], parts[2]
+                ch_label = ch if ch.startswith("#") else f"#{ch}"
+                return "Slack Export", f"{ws} · {ch_label}"
             ch = parts[1] if len(parts) > 1 else "channel"
             return "Slack Export", ch if ch.startswith("#") else f"#{ch}"
         if head == "local":

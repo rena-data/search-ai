@@ -119,7 +119,7 @@ def test_local_folder_connector_incremental_add_skip_update(tmp_path):
 
 
 def test_notion_and_slack_export_connectors(tmp_path):
-    # Notion export (32자리 16진수 ID 정리 + 부서 ACL 매핑)
+    # Notion export (32자리 16진수 ID는 filename 고유성 보존, title은 정제된 표시 제목 + 부서 ACL 매핑)
     notion_dir = tmp_path / "notion_ws" / "HR 0123456789abcdef0123456789abcdef"
     notion_dir.mkdir(parents=True)
     (notion_dir / "연차 규정 fedcba9876543210fedcba9876543210.md").write_text(
@@ -129,11 +129,15 @@ def test_notion_and_slack_export_connectors(tmp_path):
     notion = NotionExportConnector(tmp_path / "notion_ws", source_name="company-wiki")
     ndocs = notion.discover()
     assert len(ndocs) == 1
-    assert ndocs[0].filename == "notion/company-wiki/HR/연차 규정.md"
+    assert ndocs[0].filename == (
+        "notion/company-wiki/HR 0123456789abcdef0123456789abcdef/"
+        "연차 규정 fedcba9876543210fedcba9876543210.md"
+    )
+    assert ndocs[0].title == "연차 규정"
     assert ndocs[0].department == "hr"
     assert "hr" in ndocs[0].acl_groups
 
-    # Slack export (users.json 이름 해석 + 채널 ACL 매핑)
+    # Slack export (users.json 이름 해석 + 워크스페이스 네임스페이스 + 채널 ACL 매핑)
     slack_dir = tmp_path / "slack_ws"
     ch_dir = slack_dir / "finance-alerts"
     ch_dir.mkdir(parents=True)
@@ -153,7 +157,7 @@ def test_notion_and_slack_export_connectors(tmp_path):
     slack = SlackExportConnector(slack_dir, source_name="corp-slack")
     sdocs = slack.discover()
     assert len(sdocs) == 1
-    assert sdocs[0].filename == "slack/finance-alerts/2025-10-01.md"
+    assert sdocs[0].filename == "slack/corp-slack/finance-alerts/2025-10-01.md"
     assert sdocs[0].department == "finance"
     assert "김재무" in sdocs[0].content
     assert "3분기 마감 완료되었습니다." in sdocs[0].content
@@ -394,3 +398,150 @@ def test_citation_verification_panel_highlights_acl_and_connector():
     assert "원문 근거 하이라이트 검증 패널" in inspector
     assert 'id="verify-group-5"' in inspector
     assert 'data-verify-target="verify-5-1"' in inspector
+
+
+# ─────────────────────────── 5. Codex P1/P2 리뷰 회귀 테스트 ───────────────────────────
+
+
+def test_p1_root_folder_name_resolves_acl_directly(tmp_path):
+    """루트 디렉터리 자체가 부서명(/shared/finance)인 경우에도 ACL이 finance로 매핑되어야 한다."""
+    finance_root = tmp_path / "shared" / "finance"
+    finance_root.mkdir(parents=True)
+    (finance_root / "q4_budget.md").write_text("4분기 예산안", encoding="utf-8")
+
+    connector = LocalFolderConnector(finance_root)
+    docs = connector.discover()
+    assert len(docs) == 1
+    assert docs[0].department == "finance"
+    assert docs[0].acl_groups == ["finance", "admin"]
+
+
+def test_p1_slack_workspaces_namespace_filenames_without_collision(tmp_path):
+    """서로 다른 두 Slack 워크스페이스의 동일 채널·날짜 파일이 덮어쓰기되지 않아야 한다."""
+    for ws in ("ws-alpha", "ws-beta"):
+        ch = tmp_path / ws / "general"
+        ch.mkdir(parents=True)
+        (ch / "2025-10-01.json").write_text(
+            json.dumps([{"user": "U1", "text": f"{ws} 공지", "ts": "1759276800.0"}]),
+            encoding="utf-8",
+        )
+
+    alpha_docs = SlackExportConnector(tmp_path / "ws-alpha", source_name="ws-alpha").discover()
+    beta_docs = SlackExportConnector(tmp_path / "ws-beta", source_name="ws-beta").discover()
+    assert alpha_docs[0].filename == "slack/ws-alpha/general/2025-10-01.md"
+    assert beta_docs[0].filename == "slack/ws-beta/general/2025-10-01.md"
+    assert alpha_docs[0].filename != beta_docs[0].filename
+    assert infer_connector_source(alpha_docs[0].filename) == ("Slack Export", "ws-alpha · #general")
+
+
+def test_p2_notion_same_title_pages_keep_unique_identity(tmp_path):
+    """같은 제목의 Notion 페이지 두 개가 서로 다른 32-hex ID로 충돌 없이 색인되어야 한다."""
+    ws = tmp_path / "notion_dup"
+    ws.mkdir()
+    (ws / "회의록 0123456789abcdef0123456789abcdef.md").write_text("1차 회의록", encoding="utf-8")
+    (ws / "회의록 fedcba9876543210fedcba9876543210.md").write_text("2차 회의록", encoding="utf-8")
+
+    docs = NotionExportConnector(ws, source_name="wiki").discover()
+    assert len(docs) == 2
+    assert docs[0].filename != docs[1].filename
+    assert {d.title for d in docs} == {"회의록"}
+
+
+def test_p2_multiturn_third_turn_skips_followup_anchor():
+    """3턴째 후속 질문('기한은?')이 2턴째 후속 질문('그거 담당자는?')을 건너뛰고 원 주제를 유지한다."""
+    history = [
+        {"role": "user", "text": "3분기 매출 보고서 요약해줘"},
+        {"role": "assistant", "text": "3분기 매출은 142억 원입니다."},
+        {"role": "user", "text": "그거 담당자는?"},
+        {"role": "assistant", "text": "담당자는 김재무입니다."},
+    ]
+    rewritten = rag.rewrite_query_with_history("기한은?", history)
+    assert "3분기" in rewritten and "매출" in rewritten and "기한은?" in rewritten
+
+
+def test_p2_sync_incremental_reconciles_deleted_documents(tmp_path):
+    """소스에서 삭제된 문서를 dry-run에서 보고하고 실제 sync 시 delete_fn + SyncState에서 제거한다."""
+    docs_root = tmp_path / "docs"
+    docs_root.mkdir()
+    keep_doc = docs_root / "keep.md"
+    gone_doc = docs_root / "gone.md"
+    keep_doc.write_text("유지 문서", encoding="utf-8")
+    gone_doc.write_text("삭제될 문서", encoding="utf-8")
+
+    state_file = tmp_path / "state.json"
+    state = SyncState(state_file)
+    connector = LocalFolderConnector(docs_root, source_name="team-docs")
+
+    # 다른 커넥터의 레코드는 영향받지 않아야 함
+    state.records["other:source:doc.md"] = {
+        "content_hash": "abc",
+        "filename": "other/doc.md",
+        "connector_type": "notion_export",
+        "source_name": "other-ws",
+        "department": None,
+        "acl_groups": ["public"],
+    }
+
+    r1 = connector.sync_incremental(
+        state,
+        dry_run=False,
+        ingest_fn=lambda d: {"filename": d.filename, "chunk_count": 1},
+    )
+    assert r1.added == 2
+    assert r1.deleted == 0
+
+    gone_doc.unlink()
+    deleted_filenames: list[str] = []
+
+    # dry-run은 delete_fn을 호출하거나 상태를 변경하지 않고 삭제 예정 1건만 보고
+    r_dry = connector.sync_incremental(
+        state,
+        dry_run=True,
+        delete_fn=lambda fn: deleted_filenames.append(fn),
+    )
+    assert r_dry.deleted == 1
+    assert deleted_filenames == []
+    assert "local:team-docs:gone.md" in state.records
+
+    # 실제 sync 시 delete_fn 호출 + state에서 제거 (다른 소스는 유지)
+    r_del = connector.sync_incremental(
+        state,
+        dry_run=False,
+        delete_fn=lambda fn: deleted_filenames.append(fn),
+    )
+    assert r_del.deleted == 1
+    assert r_del.skipped == 1
+    assert deleted_filenames == ["local/team-docs/gone.md"]
+    assert "local:team-docs:gone.md" not in state.records
+    assert "other:source:doc.md" in state.records
+
+
+def test_p2_hidden_directories_excluded_in_local_and_notion(tmp_path):
+    """`.archive/`, `.ipynb_checkpoints/`, `.git/` 등 숨김 디렉터리 하위 파일은 수집에서 제외한다."""
+    root = tmp_path / "repo"
+    (root / ".archive").mkdir(parents=True)
+    (root / ".ipynb_checkpoints").mkdir(parents=True)
+    (root / ".git").mkdir(parents=True)
+    (root / "visible.md").write_text("정상 문서", encoding="utf-8")
+    (root / ".archive" / "old.md").write_text("보관 문서", encoding="utf-8")
+    (root / ".ipynb_checkpoints" / "draft.md").write_text("임시 문서", encoding="utf-8")
+    (root / ".git" / "config.md").write_text("깃 설정", encoding="utf-8")
+
+    local_docs = LocalFolderConnector(root, source_name="repo").discover()
+    assert [d.filename for d in local_docs] == ["local/repo/visible.md"]
+
+    notion_docs = NotionExportConnector(root, source_name="repo").discover()
+    assert [d.filename for d in notion_docs] == ["notion/repo/visible.md"]
+
+
+def test_p2_cp949_korean_text_fallback_preserves_content(tmp_path):
+    """CP949 인코딩의 한글 CSV/TXT 문서가 깨지지 않고 정상 디코딩되어야 한다."""
+    docs_root = tmp_path / "cp949_docs"
+    docs_root.mkdir()
+    sample = "부서,매출액\n재무팀,142억원\n"
+    (docs_root / "sales.csv").write_bytes(sample.encode("cp949"))
+
+    docs = LocalFolderConnector(docs_root, source_name="legacy").discover()
+    assert len(docs) == 1
+    assert "재무팀,142억원" in docs[0].content
+    assert "\ufffd" not in docs[0].content

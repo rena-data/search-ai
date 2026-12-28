@@ -105,6 +105,7 @@ class ConnectorDocument:
     source_path: str | None = None
     department: str | None = None
     acl_groups: list[str] = field(default_factory=lambda: ["public"])
+    title: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     updated_at: str | None = None
     _content_hash: str | None = field(default=None, repr=False)
@@ -123,7 +124,7 @@ class SyncItemResult:
 
     external_id: str
     filename: str
-    action: Literal["add", "update", "skip", "failed"]
+    action: Literal["add", "update", "skip", "delete", "failed"]
     content_hash: str
     department: str | None = None
     acl_groups: list[str] = field(default_factory=list)
@@ -154,6 +155,7 @@ class SyncReport:
     added: int = 0
     updated: int = 0
     skipped: int = 0
+    deleted: int = 0
     failed: int = 0
     items: list[SyncItemResult] = field(default_factory=list)
     synced_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
@@ -167,6 +169,7 @@ class SyncReport:
             "added": self.added,
             "updated": self.updated,
             "skipped": self.skipped,
+            "deleted": self.deleted,
             "failed": self.failed,
             "synced_at": self.synced_at,
             "items": [item.to_dict() for item in self.items],
@@ -284,9 +287,11 @@ class KnowledgeConnector(ABC):
         *,
         dry_run: bool = False,
         ingest_fn: Callable[[ConnectorDocument], dict[str, Any]] | None = None,
+        delete_fn: Callable[[str], Any] | None = None,
     ) -> SyncReport:
-        """SHA-256 해시 비교로 신규/변경 문서만 증분 동기화한다."""
+        """SHA-256 해시 비교로 신규/변경 문서를 증분 동기화하고 삭제된 문서를 정리한다."""
         docs = self.discover()
+        discovered_ids = {doc.external_id for doc in docs}
         report = SyncReport(
             connector_type=self.connector_type,
             source_name=self.source_name,
@@ -344,6 +349,50 @@ class KnowledgeConnector(ABC):
                     department=doc.department,
                     acl_groups=list(doc.acl_groups),
                     chunk_count=chunk_count,
+                )
+            )
+
+        # 소스에서 사라진 기존 색인 문서 정리 (현재 커넥터/소스에 속한 항목만 대상)
+        stale_entries = [
+            (ext_id, rec)
+            for ext_id, rec in list(state.records.items())
+            if rec.get("connector_type") == self.connector_type
+            and rec.get("source_name") == self.source_name
+            and ext_id not in discovered_ids
+        ]
+        for ext_id, rec in stale_entries:
+            stale_filename = str(rec.get("filename") or "")
+            stale_hash = str(rec.get("content_hash") or "")
+            stale_dept = rec.get("department")
+            stale_acl = list(rec.get("acl_groups") or [])
+            if not dry_run:
+                try:
+                    if delete_fn is not None and stale_filename:
+                        delete_fn(stale_filename)
+                    state.remove(ext_id)
+                except Exception as exc:  # noqa: BLE001
+                    report.failed += 1
+                    report.items.append(
+                        SyncItemResult(
+                            external_id=ext_id,
+                            filename=stale_filename,
+                            action="failed",
+                            content_hash=stale_hash,
+                            department=stale_dept,
+                            acl_groups=stale_acl,
+                            error=str(exc),
+                        )
+                    )
+                    continue
+            report.deleted += 1
+            report.items.append(
+                SyncItemResult(
+                    external_id=ext_id,
+                    filename=stale_filename,
+                    action="delete",
+                    content_hash=stale_hash,
+                    department=stale_dept,
+                    acl_groups=stale_acl,
                 )
             )
 
