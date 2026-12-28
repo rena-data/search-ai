@@ -42,6 +42,25 @@ _IMG_EXTS = {"png", "jpg", "jpeg", "tiff", "bmp", "gif"}  # _EXT_WORDS의 'png' 
 _COUNT_WORDS = ("몇", "개수", "갯수", "얼마나", "목록", "리스트", "어떤 파일", "무슨 파일")
 _NEG_WORDS = ("말고", "말구", "빼고", "제외", "아니라", "아니고")
 
+# 멀티턴 후속 질문 지시어/대명사 및 문맥 의존 패턴
+_FOLLOWUP_PRONOUNS = (
+    "그거", "그것", "그건", "그게", "그걸", "이거", "이것", "이건", "저거", "저것",
+    "해당 문서", "이전 문서", "앞선 문서", "방금 문서", "위 문서", "그 문서", "이 문서",
+    "해당 내용", "이전 내용", "앞선 내용", "방금 내용", "아까 말한", "아까 그", "거기",
+)
+_FOLLOWUP_LEADING = (
+    "그럼", "그러면", "그런데", "추가로", "자세히", "더 알려", "그 중", "그중",
+    "담당자", "기준", "일정", "예산", "비용", "기한", "조건", "절차", "요약",
+    "it", "that", "this", "they", "them", "its", "their", "previous", "above",
+)
+_REWRITE_STOPWORDS = {
+    "알려줘", "알려주세요", "알려", "설명해줘", "설명", "보여줘", "찾아줘", "뭐야", "무엇",
+    "어때", "어떻게", "어디", "언제", "누구", "얼마", "얼마야", "인가요", "인지", "있어",
+    "있나요", "해줘", "해주세요", "관련", "대해", "대한", "기준은", "담당자는", "문서", "파일",
+    "the", "is", "are", "was", "were", "what", "who", "how", "about", "please",
+}
+_LOW_CONFIDENCE_THRESHOLD = 0.25
+
 
 def _ext(name: str) -> str:
     return name.rsplit(".", 1)[-1].lower() if "." in name else ""
@@ -180,25 +199,222 @@ def extract_citations(answer_text: str, chunks: list[dict], snippet_len: int = 2
     return citations
 
 
-def answer(question: str, size: int = 5, roles: list[str] | None = None) -> dict:
+def _extract_topic_terms(text: str, max_terms: int = 4) -> list[str]:
+    """문장에서 후속 질문 문맥 결합용 핵심 명사/키워드 토큰을 결정론적으로 추출한다."""
+    terms: list[str] = []
+    for raw in re.findall(r"[가-힣A-Za-z0-9]+", text or ""):
+        token = unicodedata.normalize("NFC", raw)
+        stem = re.sub(r"(은|는|이|가|을|를|의|도|에서|에게|으로|로|랑|과|와|야|요)$", "", token)
+        if len(stem) >= 2:
+            token = stem
+        low = token.lower()
+        if len(token) < 2 or low in _FILLER or low in _REWRITE_STOPWORDS:
+            continue
+        if any(p == token for p in _FOLLOWUP_PRONOUNS):
+            continue
+        if token not in terms:
+            terms.append(token)
+        if len(terms) >= max_terms:
+            break
+    return terms
+
+
+def _needs_context_rewrite(query: str) -> bool:
+    """질문이 이전 대화 문맥에 의존하는 후속 질문인지 판별한다."""
+    q = query.strip()
+    if not q:
+        return False
+    q_low = q.lower()
+    if any(p in q for p in _FOLLOWUP_PRONOUNS):
+        return True
+    first_word = re.split(r"\s+", q_low)[0]
+    if any(q_low.startswith(cue) or first_word == cue for cue in _FOLLOWUP_LEADING):
+        return True
+    # 토큰이 1~2개뿐이고 의문/속성 어미로 끝나는 짧은 후속 질의 (예: "담당자는?", "기한은?")
+    tokens = re.findall(r"[가-힣A-Za-z0-9]+", q)
+    if len(tokens) <= 2 and q.endswith("?"):
+        return True
+    return False
+
+
+def _recent_topic_anchor(history: list[dict], max_turns: int = 3) -> str:
+    """최근 대화 이력에서 가장 구체적인 주제어 구문을 추출한다."""
+    user_turns: list[str] = []
+    source_names: list[str] = []
+    for turn in reversed(history[-(max_turns * 2) :]):
+        if not isinstance(turn, dict):
+            continue
+        role = str(turn.get("role") or "").lower()
+        text = str(turn.get("text") or turn.get("content") or "").strip()
+        if role == "user" and text:
+            user_turns.append(text)
+        for src in turn.get("sources") or []:
+            if isinstance(src, dict) and src.get("filename"):
+                stem = str(src["filename"]).rsplit("/", 1)[-1].rsplit(".", 1)[0]
+                if stem and stem not in source_names:
+                    source_names.append(stem)
+
+    for ut in user_turns:
+        terms = _extract_topic_terms(ut, max_terms=4)
+        if terms:
+            return " ".join(terms)
+    if source_names:
+        return source_names[0].replace("_", " ").replace("-", " ")
+    return ""
+
+
+def rewrite_query_with_history(
+    query: str,
+    history: list[dict] | None = None,
+    *,
+    use_llm: bool = False,
+) -> str:
+    """이전 대화 이력(history)을 반영해 후속 질문의 대명사/생략 문맥을 복원한다.
+
+    기본값(``use_llm=False``)은 완전 오프라인 결정론적 규칙으로 동작하며,
+    ``use_llm=True``일 때는 LLM 재작성을 시도하되 실패 시 결정론적 결과로 안전 폴백한다.
+    """
+    cleaned = (query or "").strip()
+    if not cleaned or not history:
+        return cleaned
+    if not _needs_context_rewrite(cleaned):
+        return cleaned
+
+    anchor = _recent_topic_anchor(history)
+    if not anchor:
+        return cleaned
+
+    # 1) 결정론적 대명사 치환 또는 주제어 접두 결합
+    deterministic = cleaned
+    replaced = False
+    for pronoun in sorted(_FOLLOWUP_PRONOUNS, key=len, reverse=True):
+        if pronoun in deterministic:
+            deterministic = re.sub(
+                rf"{re.escape(pronoun)}(?:은|는|이|가|을|를|의|에|에서)?",
+                anchor,
+                deterministic,
+                count=1,
+            )
+            replaced = True
+            break
+    if not replaced:
+        # 영어 대명사 단독 토큰 치환 시도
+        eng_replaced = re.sub(
+            r"\b(it|that|this|they|them|previous document)\b",
+            anchor,
+            deterministic,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        if eng_replaced != deterministic:
+            deterministic = eng_replaced
+        elif anchor.lower() not in deterministic.lower():
+            deterministic = f"{anchor} {deterministic}"
+    deterministic = re.sub(r"\s+", " ", deterministic).strip()
+
+    if not use_llm:
+        return deterministic
+
+    # 2) 선택적 LLM 재작성 (오프라인/오류 시 결정론적 결과 폴백)
+    try:
+        recent_lines = []
+        for turn in history[-4:]:
+            if isinstance(turn, dict) and (turn.get("text") or turn.get("content")):
+                role = turn.get("role", "user")
+                txt = str(turn.get("text") or turn.get("content")).strip()
+                recent_lines.append(f"{role}: {txt}")
+        sys_prompt = (
+            "대화 맥락을 반영해 사용자의 마지막 질문을 독립적인 검색 쿼리 한 문장으로 재작성하세요. "
+            "설명 없이 재작성된 질문 한 줄만 출력합니다."
+        )
+        user_prompt = "\n".join(recent_lines) + f"\n후속 질문: {cleaned}"
+        out = get_llm().chat(sys_prompt, user_prompt).strip().splitlines()[0].strip()
+        return out or deterministic
+    except Exception:  # noqa: BLE001
+        return deterministic
+
+
+def _widen_query_terms(query: str, original_query: str | None = None) -> str:
+    """저신뢰도 검색 시 재시도용 확장 검색어를 구성한다."""
+    terms: list[str] = []
+    for src in (query, original_query or "", extract_keywords(query)):
+        for tok in _extract_topic_terms(src, max_terms=6):
+            if tok not in terms:
+                terms.append(tok)
+    return " ".join(terms) if terms else query
+
+
+def retrieve_with_retry(
+    query: str,
+    *,
+    original_query: str | None = None,
+    size: int = 5,
+    roles: list[str] | None = None,
+    min_score: float = _LOW_CONFIDENCE_THRESHOLD,
+    mode: str = "hybrid",
+) -> tuple[list[dict], bool]:
+    """1차 검색 상위 점수가 임계치 미만이면 검색어를 확장해 1회 재검색한다."""
+    hits = search(query, mode=mode, size=size, roles=roles)
+    scores = [float(h["score"]) for h in hits if isinstance(h.get("score"), (int, float))]
+    top_score = max(scores) if scores else None
+    if hits and (top_score is None or top_score >= min_score):
+        return hits, False
+
+    widened = _widen_query_terms(query, original_query=original_query)
+    retry_hits = search(widened, mode=mode, size=min(size * 2, 20), roles=roles)
+    merged: dict[str, dict] = {}
+    for h in (*hits, *retry_hits):
+        cid = str(h.get("id") or f"{h.get('filename', '')}:{len(merged)}")
+        prev = merged.get(cid)
+        prev_score = prev.get("score") if prev else None
+        cur_score = h.get("score")
+        if prev is None or (
+            isinstance(cur_score, (int, float))
+            and (not isinstance(prev_score, (int, float)) or cur_score > prev_score)
+        ):
+            merged[cid] = h
+    ranked = sorted(
+        merged.values(),
+        key=lambda item: float(item["score"]) if isinstance(item.get("score"), (int, float)) else -1.0,
+        reverse=True,
+    )
+    return ranked[:size], True
+
+
+def answer(
+    question: str,
+    size: int = 5,
+    roles: list[str] | None = None,
+    history: list[dict] | None = None,
+) -> dict:
     """질문에 대해 답변(개수·내용)과 정확한 매칭 파일 목록·출처·인용을 반환한다."""
+    rewritten_query = rewrite_query_with_history(question, history)
     files = list_documents(roles=roles)
-    meta = _meta_answer(question, files)  # 파일 개수/목록 질문은 LLM 없이 정확히 답
+    meta = _meta_answer(rewritten_query, files)  # 파일 개수/목록 질문은 LLM 없이 정확히 답
     if meta is not None:
         return {
             "question": question,
+            "rewritten_query": rewritten_query,
+            "retrieval_retried": False,
             "answer": meta["answer"],
             "files": meta["files"],
             "sources": [],
             "citations": [],
         }
-    keyword = extract_keywords(question)
+    keyword = extract_keywords(rewritten_query)
     matches = files_for_query(keyword, roles=roles) if keyword.strip() else []
-    hits = search(question, mode="hybrid", size=size, roles=roles)
-    text = get_llm().chat(build_system(files, matches, hits), question)
+    hits, retried = retrieve_with_retry(
+        rewritten_query,
+        original_query=question,
+        size=size,
+        roles=roles,
+    )
+    text = get_llm().chat(build_system(files, matches, hits), rewritten_query)
     citations = extract_citations(text, hits)
     return {
         "question": question,
+        "rewritten_query": rewritten_query,
+        "retrieval_retried": retried,
         "answer": text,
         "files": matches,
         "sources": hits,
@@ -206,17 +422,33 @@ def answer(question: str, size: int = 5, roles: list[str] | None = None) -> dict
     }
 
 
-def answer_stream(question: str, size: int = 5, roles: list[str] | None = None) -> Iterator[dict]:
+def answer_stream(
+    question: str,
+    size: int = 5,
+    roles: list[str] | None = None,
+    history: list[dict] | None = None,
+) -> Iterator[dict]:
     """SSE 스트리밍용 이벤트 시퀀스(sources → token* → done)를 순차적으로 yield한다."""
+    rewritten_query = rewrite_query_with_history(question, history)
     files = list_documents(roles=roles)
-    meta = _meta_answer(question, files)
+    meta = _meta_answer(rewritten_query, files)
     if meta is not None:
-        yield {"event": "sources", "data": {"files": meta["files"], "sources": []}}
+        yield {
+            "event": "sources",
+            "data": {
+                "files": meta["files"],
+                "sources": [],
+                "rewritten_query": rewritten_query,
+                "retrieval_retried": False,
+            },
+        }
         yield {"event": "token", "data": {"delta": meta["answer"]}}
         yield {
             "event": "done",
             "data": {
                 "question": question,
+                "rewritten_query": rewritten_query,
+                "retrieval_retried": False,
                 "answer": meta["answer"],
                 "files": meta["files"],
                 "sources": [],
@@ -225,13 +457,26 @@ def answer_stream(question: str, size: int = 5, roles: list[str] | None = None) 
         }
         return
 
-    keyword = extract_keywords(question)
+    keyword = extract_keywords(rewritten_query)
     matches = files_for_query(keyword, roles=roles) if keyword.strip() else []
-    hits = search(question, mode="hybrid", size=size, roles=roles)
-    yield {"event": "sources", "data": {"files": matches, "sources": hits}}
+    hits, retried = retrieve_with_retry(
+        rewritten_query,
+        original_query=question,
+        size=size,
+        roles=roles,
+    )
+    yield {
+        "event": "sources",
+        "data": {
+            "files": matches,
+            "sources": hits,
+            "rewritten_query": rewritten_query,
+            "retrieval_retried": retried,
+        },
+    }
 
     parts: list[str] = []
-    for delta in get_llm().chat_stream(build_system(files, matches, hits), question):
+    for delta in get_llm().chat_stream(build_system(files, matches, hits), rewritten_query):
         parts.append(delta)
         yield {"event": "token", "data": {"delta": delta}}
 
@@ -241,6 +486,8 @@ def answer_stream(question: str, size: int = 5, roles: list[str] | None = None) 
         "event": "done",
         "data": {
             "question": question,
+            "rewritten_query": rewritten_query,
+            "retrieval_retried": retried,
             "answer": full_text,
             "files": matches,
             "sources": hits,

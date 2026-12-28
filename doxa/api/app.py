@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from doxa import __version__
 from doxa.api.middleware import log_requests
-from doxa.api.routes import auth, documents, health, search
+from doxa.api.routes import auth, connectors, documents, health, search
 from doxa.core.cache import reset_query_cache
 from doxa.core.config import get_settings
 from doxa.core.exceptions import register_exception_handlers
@@ -46,6 +46,7 @@ def create_app() -> FastAPI:
             {"name": "auth", "description": "인증 토큰 발급(JWT) · 현재 사용자 조회"},
             {"name": "search", "description": "관련 구절 검색 · 문서 근거 기반 AI 질의응답(RAG)"},
             {"name": "documents", "description": "문서 업로드 · 목록 · 조회 · 삭제 · 복구"},
+            {"name": "connectors", "description": "엔터프라이즈 커넥터(Notion/Slack/로컬) 증분 동기화 및 상태 조회"},
             {"name": "health", "description": "서비스 상태 점검(API·Elasticsearch·Ollama)"},
         ],
     )
@@ -62,5 +63,6 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(documents.router)
+    app.include_router(connectors.router)
     app.include_router(search.router)
     return app

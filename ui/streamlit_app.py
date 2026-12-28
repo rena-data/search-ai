@@ -917,7 +917,22 @@ body{display:flex;flex-direction:column;font-family:'Inter',-apple-system,BlinkM
 .kk-cite-body{margin-top:6px;padding-top:6px;border-top:1px solid #E2E8F0;font-size:11.5px;line-height:1.5;color:#334155;}
 .kk-cite-meta{font-size:10.5px;color:#64748B;margin-bottom:4px;font-weight:500;}
 .kk-cite-snip{white-space:pre-wrap;word-break:break-word;}
-.kk-cite-snip mark{background:#DBEAFE;color:#0F172A;padding:0 2px;border-radius:2px;font-weight:600;}
+.kk-cite-snip mark,.kk-verify-excerpt mark{background:#DBEAFE;color:#0F172A;padding:0 2px;border-radius:2px;font-weight:600;}
+/* 원문 근거 하이라이트 검증 패널 */
+.kk-verify-wrap{margin-top:8px;}
+.kk-verify-panel{display:none;border:1px solid #BFDBFE;border-radius:10px;background:#F8FAFC;padding:9px 10px;}
+.kk-verify-panel.active{display:block;box-shadow:0 1px 4px rgba(37,99,235,.08);}
+.kk-verify-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;}
+.kk-verify-title{font-size:11px;font-weight:700;color:#1D4ED8;letter-spacing:-0.01em;}
+.kk-verify-file{font-size:11.5px;font-weight:600;color:#0F172A;word-break:break-all;margin-bottom:5px;}
+.kk-verify-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:6px;}
+.kk-verify-conn{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:600;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;}
+.kk-verify-meta .doxa-badges{display:inline-flex;gap:4px;flex-wrap:wrap;margin:0;}
+.kk-verify-meta .doxa-badge{font-size:10.5px;padding:1px 6px;border-radius:999px;background:#FFFFFF;border:1px solid #CBD5E1;color:#334155;}
+.kk-verify-terms{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:10.5px;color:#475569;margin-bottom:6px;}
+.kk-verify-term{background:#DBEAFE;color:#1E3A8A;border-radius:4px;padding:1px 5px;font-weight:600;font-size:10.5px;}
+.kk-verify-excerpt{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:7px 9px;font-size:11.5px;line-height:1.55;color:#334155;white-space:pre-wrap;word-break:break-word;}
+.kk-rewrite-badge{display:inline-block;margin-bottom:6px;padding:2px 7px;border-radius:6px;background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8;font-size:10.5px;font-weight:500;}
 .kk-msgs::-webkit-scrollbar{width:6px;}
 .kk-msgs::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:4px;}
 </style>"""
@@ -936,6 +951,18 @@ _CHAT_SCROLL = """<script>
     var a=ev.target.closest('a.kk-cite[data-cite-target]');
     if(!a) return;
     ev.preventDefault();
+    var verifyId=a.getAttribute('data-verify-target');
+    if(verifyId){
+      var vpanel=document.getElementById(verifyId);
+      if(vpanel){
+        var vgroup=vpanel.closest('.kk-verify-wrap');
+        if(vgroup){
+          vgroup.querySelectorAll('.kk-verify-panel.active').forEach(function(el){ el.classList.remove('active'); });
+        }
+        vpanel.classList.add('active');
+        vpanel.scrollIntoView({behavior:'smooth', block:'nearest'});
+      }
+    }
     var card=document.getElementById(a.getAttribute('data-cite-target'));
     if(!card) return;
     var outer=card.closest('details.kk-src');
@@ -946,7 +973,9 @@ _CHAT_SCROLL = """<script>
     }
     card.open=true;
     card.classList.add('active');
-    card.scrollIntoView({behavior:'smooth', block:'nearest'});
+    if(!verifyId){
+      card.scrollIntoView({behavior:'smooth', block:'nearest'});
+    }
     var sum=card.querySelector('summary');
     if(sum && sum.focus) sum.focus({preventScroll:true});
     card.classList.add('flash');
@@ -984,6 +1013,14 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
             )
         else:
             text = linkify_citations_html(text, msg_idx)
+            rewrite_html = ""
+            rw = m.get("rewritten_query")
+            orig_q = m.get("query") or last_user_query
+            if rw and orig_q and rw.strip() != orig_q.strip():
+                rewrite_html = (
+                    f'<div class="kk-rewrite-badge">🔄 문맥 반영 검색어: '
+                    f"{html.escape(str(rw))}</div><br>"
+                )
             files_html = ""
             if m.get("files"):
                 fitems = "".join(
@@ -997,12 +1034,12 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
             src = render_citation_inspector_html(
                 m.get("sources"),
                 m.get("citations"),
-                query=m.get("query") or last_user_query,
+                query=rw or orig_q,
                 msg_id=msg_idx,
             )
             parts.append(
                 f'<div class="kk-row bot"><div class="kk-av">🤖</div>'
-                f'<div class="kk-bub bot">{text}{files_html}{src}</div>{time_html}</div>'
+                f'<div class="kk-bub bot">{rewrite_html}{text}{files_html}{src}</div>{time_html}</div>'
             )
     if pending:
         parts.append(
@@ -1318,9 +1355,17 @@ if st.session_state.chat_open:
             question = st.session_state.chat_pending
             stream_placeholder = st.empty()
             try:
+                recent_turns = [
+                    {"role": h["role"], "text": h["text"]}
+                    for h in st.session_state.chat_history[:-1][-6:]
+                    if h.get("role") in ("user", "assistant") and h.get("text")
+                ]
+                ask_params: dict[str, object] = {"q": question, "size": 5}
+                if recent_turns:
+                    ask_params["history"] = json.dumps(recent_turns, ensure_ascii=False)
                 with requests.get(
                     f"{API}/ask/stream",
-                    params={"q": question, "size": 5},
+                    params=ask_params,
                     headers=_api_headers(),
                     stream=True,
                     timeout=180,
@@ -1362,6 +1407,7 @@ if st.session_state.chat_open:
                                 {
                                     "role": "assistant",
                                     "query": question,
+                                    "rewritten_query": done_payload.get("rewritten_query"),
                                     "text": done_payload.get("answer", "".join(tokens)),
                                     "sources": done_payload.get("sources", sources_payload.get("sources", [])),
                                     "files": done_payload.get("files", sources_payload.get("files", [])),
