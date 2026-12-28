@@ -75,10 +75,15 @@ _BLUE_DONUT_RANGE = ["#1E3A8A", "#2563EB", "#3B82F6", "#60A5FA", "#93C5FD", "#BF
 
 _GLOBAL_STYLE = """
 <style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
 :root {
+    --doxa-canvas: #F6F8FC;
     --doxa-bg: #FFFFFF;
     --doxa-surface: #F8FAFC;
-    --doxa-surface-hover: #F1F5F9;
+    --doxa-surface-2: #F1F5F9;
+    --doxa-surface-hover: #EEF2F7;
     --doxa-ink: #0F172A;
     --doxa-ink-2: #334155;
     --doxa-muted: #64748B;
@@ -86,89 +91,145 @@ _GLOBAL_STYLE = """
     --doxa-border-strong: #CBD5E1;
     --doxa-accent: #2563EB;
     --doxa-accent-hover: #1D4ED8;
+    --doxa-accent-deep: #1E40AF;
     --doxa-accent-soft: #EFF6FF;
     --doxa-accent-border: #BFDBFE;
+    --doxa-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+    --doxa-shadow-md: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 24px rgba(15, 23, 42, 0.05);
+    --doxa-shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.08), 0 20px 48px rgba(15, 23, 42, 0.08);
+    --doxa-font-sans: 'Pretendard Variable', 'Pretendard', 'Inter', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    --doxa-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* 기본 캔버스 & 타이포그래피 (Enterprise Knowledge Search) */
+/* Streamlit 상단 기본 크롬(Deploy 버튼·장식 바) 숨김 */
+header[data-testid="stHeader"] {
+    background: transparent !important;
+}
+.stDeployButton,
+[data-testid="stAppDeployButton"],
+div[data-testid="stDecoration"] {
+    display: none !important;
+}
+
+/* 기본 캔버스 & 타이포그래피 (Fancy Enterprise Knowledge Search) */
 html, body, .stApp {
-    background-color: var(--doxa-bg);
+    background-color: var(--doxa-canvas) !important;
+    background-image:
+        radial-gradient(ellipse 80% 42% at 50% -12%, rgba(37, 99, 235, 0.085) 0%, rgba(37, 99, 235, 0.025) 48%, transparent 72%);
+    background-attachment: fixed;
     color: var(--doxa-ink);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Pretendard', 'Malgun Gothic', sans-serif;
+    font-family: var(--doxa-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+.stApp .block-container {
+    padding-top: 2.1rem;
+    padding-bottom: 3.5rem;
+    max-width: 1220px;
 }
 .stApp h1 {
     color: var(--doxa-ink);
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    font-size: 1.75rem;
+    font-family: var(--doxa-font-sans);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-size: 1.85rem;
+    line-height: 1.25;
 }
 .stApp h2, .stApp h3 {
     color: var(--doxa-ink);
-    font-weight: 650;
-    letter-spacing: -0.015em;
+    font-family: var(--doxa-font-sans);
+    font-weight: 700;
+    letter-spacing: -0.02em;
 }
 .stApp p, .stApp li { color: var(--doxa-ink-2); }
+.stApp code {
+    font-family: var(--doxa-font-mono);
+    font-size: 0.84em;
+    background: var(--doxa-accent-soft);
+    color: var(--doxa-accent-deep);
+    padding: 0.12em 0.42em;
+    border-radius: 6px;
+    border: 1px solid rgba(191, 219, 254, 0.7);
+}
 .stApp [data-testid="stCaptionContainer"] { color: var(--doxa-muted); }
 .stApp hr { border-color: var(--doxa-border); }
 
 /* 검색어 하이라이트 (<mark>) — 코발트 틴트 */
 mark, .doxa-snippet-body mark {
-    background: #DBEAFE;
+    background: linear-gradient(180deg, rgba(219, 234, 254, 0.85) 0%, rgba(191, 219, 254, 0.95) 100%);
     color: #0F172A;
-    padding: 0 3px;
-    border-radius: 3px;
+    padding: 1px 4px;
+    border-radius: 4px;
     font-weight: 600;
+    box-shadow: inset 0 -1px 0 rgba(37, 99, 235, 0.25);
 }
 
-/* 기본 버튼 (Cobalt Blue Accent + Monochrome Hairline) */
+/* 기본 버튼 (Cobalt Blue Gradient Primary + Crisp Elevated Secondary) */
 .stApp button[kind="primary"],
 .stApp [data-testid="stFormSubmitButton"] button[kind="primary"] {
-    background-color: var(--doxa-accent) !important;
+    background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
     color: #FFFFFF !important;
-    border: 1px solid var(--doxa-accent) !important;
-    border-radius: 8px !important;
+    border: 1px solid rgba(29, 78, 216, 0.85) !important;
+    border-radius: 10px !important;
     font-weight: 600 !important;
-    transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+    letter-spacing: -0.01em;
+    box-shadow: 0 1px 2px rgba(29, 78, 216, 0.22), 0 4px 12px rgba(37, 99, 235, 0.20) !important;
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease !important;
 }
 .stApp button[kind="primary"]:hover,
 .stApp [data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
-    background-color: var(--doxa-accent-hover) !important;
-    border-color: var(--doxa-accent-hover) !important;
+    background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%) !important;
+    border-color: #1E40AF !important;
+    box-shadow: 0 2px 4px rgba(29, 78, 216, 0.28), 0 8px 20px rgba(37, 99, 235, 0.28) !important;
+    transform: translateY(-1px);
+}
+.stApp button[kind="primary"]:active,
+.stApp [data-testid="stFormSubmitButton"] button[kind="primary"]:active {
+    transform: translateY(0);
 }
 .stApp button[kind="secondary"] {
     background-color: var(--doxa-bg) !important;
     color: var(--doxa-ink-2) !important;
     border: 1px solid var(--doxa-border) !important;
-    border-radius: 8px !important;
+    border-radius: 10px !important;
     font-weight: 500 !important;
-    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+    box-shadow: var(--doxa-shadow-sm);
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease !important;
 }
 .stApp button[kind="secondary"]:hover {
     background-color: var(--doxa-surface) !important;
     border-color: var(--doxa-border-strong) !important;
     color: var(--doxa-ink) !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
 }
 
-/* 입력 필드 & 테두리 컨테이너 (OS 다크모드에서도 라이트 고대비 보장) */
+/* 입력 필드, 셀렉트, 업로더, 익스팬더, 카드 컨테이너 (OS 다크모드에서도 라이트 고대비 보장) */
 .stApp [data-testid="stTextInput"] label,
 .stApp [data-testid="stTextInput"] label p,
+.stApp [data-testid="stSelectbox"] label,
+.stApp [data-testid="stSelectbox"] label p,
 .stApp [data-testid="stForm"] label,
 .stApp [data-testid="stForm"] label p {
     color: var(--doxa-ink-2) !important;
-    font-weight: 500 !important;
+    font-weight: 600 !important;
+    font-size: 0.84rem !important;
 }
 .stApp [data-testid="stTextInput"] div[data-baseweb="input"],
-.stApp [data-testid="stTextInput"] div[data-baseweb="base-input"] {
+.stApp [data-testid="stTextInput"] div[data-baseweb="base-input"],
+.stApp [data-testid="stSelectbox"] div[data-baseweb="select"] > div {
     background-color: #FFFFFF !important;
     border: 1px solid var(--doxa-border-strong) !important;
-    border-radius: 8px !important;
+    border-radius: 10px !important;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.02);
+    transition: border-color .15s ease, box-shadow .15s ease;
 }
 .stApp [data-testid="stTextInput"] input {
     background-color: #FFFFFF !important;
     color: var(--doxa-ink) !important;
     -webkit-text-fill-color: var(--doxa-ink) !important;
-    caret-color: var(--doxa-ink) !important;
+    caret-color: var(--doxa-accent) !important;
     border: none !important;
+    font-family: var(--doxa-font-sans) !important;
 }
 .stApp [data-testid="stTextInput"] input::placeholder {
     color: #94A3B8 !important;
@@ -177,140 +238,391 @@ mark, .doxa-snippet-body mark {
 .stApp [data-testid="stTextInput"] button {
     color: var(--doxa-muted) !important;
 }
-.stApp [data-testid="stTextInput"] div[data-baseweb="input"]:focus-within {
+.stApp [data-testid="stTextInput"] div[data-baseweb="input"]:focus-within,
+.stApp [data-testid="stSelectbox"] div[data-baseweb="select"] > div:focus-within {
     border-color: var(--doxa-accent) !important;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
 }
 .stApp [data-testid="stVerticalBlockBorderWrapper"] {
-    border-color: var(--doxa-border) !important;
+    border: 1px solid var(--doxa-border) !important;
+    border-radius: 14px !important;
+    background-color: var(--doxa-bg) !important;
+    box-shadow: var(--doxa-shadow-sm);
+}
+.stApp [data-testid="stExpander"] {
+    background-color: var(--doxa-bg) !important;
+    border: 1px solid var(--doxa-border) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--doxa-shadow-sm);
+    overflow: hidden;
+}
+.stApp [data-testid="stExpander"] details summary {
+    font-weight: 600;
+    color: var(--doxa-ink);
+}
+.stApp [data-testid="stFileUploader"] section {
+    background-color: var(--doxa-bg) !important;
+    border: 1.5px dashed var(--doxa-border-strong) !important;
+    border-radius: 14px !important;
+}
+.stApp [data-testid="stAlert"] {
     border-radius: 12px !important;
-    background-color: var(--doxa-bg);
+    border-width: 1px !important;
 }
 
-/* 탭 & 데이터프레임 (tabular-nums) */
-.stApp [data-testid="stTabs"] button[role="tab"] {
-    color: var(--doxa-muted);
-    font-weight: 500;
+/* 세그먼트 필 탭 (.stTabs) */
+.stApp .stTabs [data-baseweb="tab-list"],
+.stApp [data-testid="stTabs"] [data-baseweb="tab-list"] {
+    gap: 4px;
+    background: var(--doxa-surface-2);
+    border: 1px solid var(--doxa-border);
+    border-radius: 12px;
+    padding: 4px;
+    width: fit-content;
+    margin-bottom: 14px;
 }
+.stApp .stTabs [data-baseweb="tab-highlight"],
+.stApp [data-testid="stTabs"] [data-baseweb="tab-highlight"],
+.stApp .stTabs [data-baseweb="tab-border"],
+.stApp [data-testid="stTabs"] [data-baseweb="tab-border"] {
+    display: none !important;
+}
+.stApp .stTabs button[role="tab"],
+.stApp [data-testid="stTabs"] button[role="tab"] {
+    color: var(--doxa-muted) !important;
+    font-weight: 600 !important;
+    font-size: 0.88rem !important;
+    border-radius: 9px !important;
+    padding: 0.42rem 0.95rem !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    transition: background-color .15s ease, color .15s ease, box-shadow .15s ease !important;
+}
+.stApp .stTabs button[role="tab"]:hover,
+.stApp [data-testid="stTabs"] button[role="tab"]:hover {
+    color: var(--doxa-ink) !important;
+    background: rgba(255, 255, 255, 0.55) !important;
+}
+.stApp .stTabs button[role="tab"][aria-selected="true"],
 .stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-    color: var(--doxa-accent);
-    font-weight: 600;
+    background: var(--doxa-bg) !important;
+    color: var(--doxa-accent) !important;
+    border-color: rgba(226, 232, 240, 0.9) !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 1px rgba(15, 23, 42, 0.04) !important;
+}
+
+/* 데이터프레임 (elevated rounded card + JetBrains Mono tabular-nums) */
+.stApp [data-testid="stDataFrame"] {
+    background: var(--doxa-bg);
+    border: 1px solid var(--doxa-border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: var(--doxa-shadow-sm);
 }
 .stApp [data-testid="stDataFrame"],
 .stApp [data-testid="stDataFrame"] * {
     font-variant-numeric: tabular-nums;
 }
 
-/* 사이드바: 깨끗한 #F8FAFC 표면 + 1px 헤어라인 + 절제된 코발트 활성 상태 */
+/* 사이드바: crisp #FFFFFF 표면 + 비겹침 내비게이션 + 코발트 좌측 3px 액센트 활성 필 */
 section[data-testid="stSidebar"] {
-    background-color: var(--doxa-surface);
-    border-right: 1px solid var(--doxa-border);
+    background-color: var(--doxa-bg) !important;
+    border-right: 1px solid var(--doxa-border) !important;
+    box-shadow: 1px 0 12px rgba(15, 23, 42, 0.025);
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
+    padding-top: 1.1rem;
+}
+section[data-testid="stSidebar"] [data-testid="stElementContainer"] {
+    flex: 0 0 auto !important;
+}
+section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+    gap: 0.42rem;
 }
 section[data-testid="stSidebar"] .stButton>button {
-    justify-content: flex-start;
-    text-align: left;
-    border-radius: 8px !important;
-    padding: 0.45rem 0.75rem !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    border-radius: 10px !important;
+    padding: 0.56rem 0.85rem !important;
+    font-size: 0.91rem !important;
+    line-height: 1.35 !important;
+    min-height: 40px !important;
+    box-shadow: none !important;
+    transform: none !important;
 }
 section[data-testid="stSidebar"] button[kind="primary"] {
-    background-color: var(--doxa-accent-soft) !important;
-    color: var(--doxa-accent) !important;
+    background: linear-gradient(90deg, #EFF6FF 0%, #F5F9FF 100%) !important;
+    color: var(--doxa-accent-hover) !important;
     border: 1px solid var(--doxa-accent-border) !important;
-    font-weight: 600 !important;
+    border-left: 3px solid var(--doxa-accent) !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 2px rgba(37, 99, 235, 0.08) !important;
 }
 section[data-testid="stSidebar"] button[kind="primary"]:hover {
-    background-color: #DBEAFE !important;
+    background: linear-gradient(90deg, #DBEAFE 0%, #EFF6FF 100%) !important;
     border-color: #93C5FD !important;
+    border-left: 3px solid var(--doxa-accent-hover) !important;
 }
 section[data-testid="stSidebar"] button[kind="secondary"] {
-    border-color: transparent !important;
+    border: 1px solid transparent !important;
+    border-left: 3px solid transparent !important;
     background: transparent !important;
     color: #475569 !important;
     font-weight: 500 !important;
 }
 section[data-testid="stSidebar"] button[kind="secondary"]:hover {
-    background: var(--doxa-surface-hover) !important;
+    background: var(--doxa-surface) !important;
     color: var(--doxa-ink) !important;
 }
 section[data-testid="stSidebar"] .st-key-logout button {
     border: 1px solid var(--doxa-border) !important;
+    border-left: 1px solid var(--doxa-border) !important;
     background: var(--doxa-bg) !important;
     justify-content: center !important;
     color: var(--doxa-muted) !important;
-    font-weight: 500 !important;
+    font-weight: 600 !important;
+    font-size: 0.84rem !important;
+    min-height: 36px !important;
+    box-shadow: var(--doxa-shadow-sm) !important;
 }
 section[data-testid="stSidebar"] .st-key-logout button:hover {
     border-color: var(--doxa-border-strong) !important;
-    background: var(--doxa-surface-hover) !important;
+    background: var(--doxa-surface) !important;
     color: var(--doxa-ink) !important;
 }
 
-/* 로그인 엔터프라이즈 카드 */
+/* 사이드바 DX 브랜드 카드 & 하단 시스템 상태 카드 */
+.doxa-brand-card {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 12px 13px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+    border: 1px solid var(--doxa-border);
+    box-shadow: var(--doxa-shadow-sm);
+}
+.doxa-brand-monogram {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 55%, #1E40AF 100%);
+    color: #FFFFFF;
+    font-family: var(--doxa-font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.doxa-brand-meta { min-width: 0; }
+.doxa-brand-title {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--doxa-ink);
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.doxa-brand-pill {
+    font-family: var(--doxa-font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--doxa-accent);
+    background: var(--doxa-accent-soft);
+    border: 1px solid var(--doxa-accent-border);
+    padding: 1px 6px;
+    border-radius: 999px;
+}
+.doxa-brand-sub {
+    font-size: 11.5px;
+    color: var(--doxa-muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.doxa-nav-label {
+    font-family: var(--doxa-font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94A3B8;
+    padding: 4px 6px 2px;
+}
+.doxa-sidebar-status {
+    margin-top: 6px;
+    margin-bottom: 8px;
+    padding: 12px 13px;
+    border-radius: 14px;
+    background: var(--doxa-surface);
+    border: 1px solid var(--doxa-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.doxa-sidebar-status-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.doxa-sidebar-user {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--doxa-ink);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.doxa-sidebar-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10B981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+    flex: 0 0 auto;
+}
+.doxa-sidebar-roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+.doxa-sidebar-role {
+    font-family: var(--doxa-font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--doxa-accent-deep);
+    background: var(--doxa-accent-soft);
+    border: 1px solid var(--doxa-accent-border);
+    border-radius: 999px;
+    padding: 1px 7px;
+}
+.doxa-sidebar-api {
+    font-family: var(--doxa-font-mono);
+    font-size: 10.5px;
+    color: var(--doxa-muted);
+    background: var(--doxa-bg);
+    border: 1px solid var(--doxa-border);
+    border-radius: 8px;
+    padding: 5px 8px;
+    word-break: break-all;
+}
+
+/* 로그인 엔터프라이즈 SaaS 카드 */
 .doxa-login-head {
     text-align: center;
-    margin: 6vh auto 18px;
+    margin: 7vh auto 20px;
 }
 .doxa-login-mark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 55%, #1E40AF 100%);
+    color: #FFFFFF;
+    font-family: var(--doxa-font-mono);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    margin-bottom: 14px;
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+.doxa-login-kicker {
+    display: inline-block;
+    font-family: var(--doxa-font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--doxa-accent);
     background: var(--doxa-accent-soft);
     border: 1px solid var(--doxa-accent-border);
-    color: var(--doxa-accent);
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: -0.04em;
-    margin-bottom: 12px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
 }
 .doxa-login-title {
-    font-size: 22px;
-    font-weight: 700;
+    font-size: 24px;
+    font-weight: 800;
     color: var(--doxa-ink);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.03em;
     margin: 0;
 }
 .doxa-login-sub {
-    font-size: 13px;
+    font-size: 13.5px;
     color: var(--doxa-muted);
     margin: 6px 0 0;
+}
+.doxa-login-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 9px 14px;
+    border-radius: 12px;
+    background: var(--doxa-bg);
+    border: 1px solid var(--doxa-border);
+    font-size: 12px;
+    color: var(--doxa-ink-2);
+    box-shadow: var(--doxa-shadow-sm);
+}
+.doxa-login-hint code {
+    font-family: var(--doxa-font-mono);
+    font-weight: 600;
+    color: var(--doxa-accent-deep);
+    background: var(--doxa-accent-soft);
+    border: 1px solid var(--doxa-accent-border);
+    padding: 2px 7px;
+    border-radius: 6px;
 }
 .doxa-login-foot {
     text-align: center;
     font-size: 12px;
     color: var(--doxa-muted);
-    margin-top: 14px;
+    margin-top: 12px;
 }
 .st-key-login_card [data-testid="stForm"] {
     background: var(--doxa-bg);
     border: 1px solid var(--doxa-border);
+    border-top: 3px solid var(--doxa-accent);
     border-radius: 16px;
-    padding: 24px 24px 20px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+    padding: 26px 26px 22px;
+    box-shadow: var(--doxa-shadow-lg);
 }
 
-/* 떠 있는 AI 도우미 FAB 버튼 (Ink Monochrome → Cobalt Hover) */
+/* 떠 있는 AI 도우미 FAB 버튼 (Cobalt Gradient Pro) */
 .st-key-chat_fab { position: fixed; bottom: 24px; right: 28px; z-index: 1001; }
 .st-key-chat_fab button {
-    width: 54px; height: 54px; border-radius: 50% !important; font-size: 22px;
-    background: var(--doxa-ink) !important; color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.22);
-    transition: background-color .15s ease, transform .15s ease, box-shadow .15s ease;
+    width: 56px; height: 56px; border-radius: 50% !important; font-size: 22px;
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%) !important; color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.26);
+    transition: background .18s ease, transform .15s ease, box-shadow .18s ease !important;
 }
 .st-key-chat_fab button:hover {
-    background: var(--doxa-accent) !important;
-    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.32);
-    transform: translateY(-1px);
+    background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+    box-shadow: 0 10px 28px rgba(37, 99, 235, 0.36);
+    transform: translateY(-2px);
 }
 
 /* AI 지식 어시스턴트 플로팅 패널 */
 .st-key-chat_panel {
-    position: fixed; bottom: 90px; right: 28px; width: 410px; z-index: 1000;
+    position: fixed; bottom: 92px; right: 28px; width: 420px; z-index: 1000;
     background: var(--doxa-bg); border: 1px solid var(--doxa-border); border-radius: 16px;
-    box-shadow: 0 16px 48px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+    box-shadow: 0 18px 52px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
     padding: 0; overflow: hidden;
 }
 .st-key-chat_panel [data-testid="stVerticalBlock"] { gap: 0; }
@@ -323,30 +635,60 @@ section[data-testid="stSidebar"] .st-key-logout button:hover {
 }
 .st-key-chat_panel iframe { display: block; border: none; }
 
-/* 대시보드 & 벤치마크 KPI 카드 (tabular-nums) */
-.kpi-row { display: flex; gap: 12px; margin: 6px 0 20px; flex-wrap: wrap; }
+/* 대시보드 & 벤치마크 KPI 카드 (상단 코발트 액센트 스트립 + JetBrains Mono tabular-nums) */
+.kpi-row { display: flex; gap: 14px; margin: 8px 0 22px; flex-wrap: wrap; }
 .kpi {
-    flex: 1; min-width: 150px;
+    position: relative;
+    flex: 1;
+    min-width: 170px;
     background: var(--doxa-bg);
     border: 1px solid var(--doxa-border);
-    border-radius: 12px;
-    padding: 15px 18px;
+    border-radius: 14px;
+    padding: 18px 20px 16px;
+    box-shadow: var(--doxa-shadow-sm);
+    overflow: hidden;
+    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
-.kpi .ic { font-size: 16px; opacity: 0.75; }
+.kpi::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #2563EB 0%, #60A5FA 100%);
+}
+.kpi:hover {
+    transform: translateY(-2px);
+    border-color: var(--doxa-accent-border);
+    box-shadow: var(--doxa-shadow-md);
+}
+.kpi .ic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--doxa-accent-soft);
+    border: 1px solid rgba(191, 219, 254, 0.7);
+    font-size: 15px;
+}
 .kpi .num {
-    font-size: 28px;
+    font-family: var(--doxa-font-mono);
+    font-size: 27px;
     font-weight: 700;
     line-height: 1.18;
-    margin-top: 6px;
+    margin-top: 10px;
     color: var(--doxa-ink);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
 }
 .kpi .lbl {
     font-size: 12.5px;
     color: var(--doxa-muted);
     font-weight: 500;
-    margin-top: 3px;
+    margin-top: 4px;
 }
 
 /* 스크롤바 */
@@ -364,12 +706,13 @@ section[data-testid="stSidebar"] .st-key-logout button:hover {
 .doxa-status { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 2px 0 18px; }
 .doxa-status .lbl { font-size: 12px; color: var(--doxa-muted); margin-right: 4px; font-weight: 600; }
 .doxa-chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
     border: 1px solid var(--doxa-border); background: var(--doxa-bg); color: var(--doxa-ink-2);
-    font-size: 12px; font-weight: 500; letter-spacing: 0.01em;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.01em;
+    box-shadow: var(--doxa-shadow-sm);
 }
 .doxa-chip .d { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
-.doxa-chip.ok .d { background: #10B981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15); }
+.doxa-chip.ok .d { background: #10B981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); }
 .doxa-chip.down { border-color: #FECACA; background: #FEF2F2; color: #B91C1C; }
 .doxa-chip.down .d { background: #EF4444; animation: doxa-blink 1.2s ease-in-out infinite; }
 @keyframes doxa-blink {
@@ -377,28 +720,29 @@ section[data-testid="stSidebar"] .st-key-logout button:hover {
     50% { opacity: 0.35; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0); }
 }
 
-/* 부서 / ACL 권한 pill 배지 (절제된 모노크롬 헤어라인) */
+/* 부서 / ACL 권한 pill 배지 */
 .doxa-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0 8px; }
 .doxa-badge {
-    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px;
     font-size: 11.5px; font-weight: 500; letter-spacing: 0.01em; line-height: 1.45;
     background: var(--doxa-surface); color: var(--doxa-ink-2); border: 1px solid var(--doxa-border);
 }
-.doxa-badge.dept { background: var(--doxa-bg); color: var(--doxa-ink); border-color: var(--doxa-border-strong); }
+.doxa-badge.dept { background: var(--doxa-bg); color: var(--doxa-ink); border-color: var(--doxa-border-strong); font-weight: 600; }
 .doxa-badge.dept.muted { background: var(--doxa-surface); color: var(--doxa-muted); border-color: var(--doxa-border); }
-.doxa-badge.role { background: var(--doxa-surface); color: var(--doxa-ink-2); border-color: var(--doxa-border-strong); }
+.doxa-badge.role { background: var(--doxa-accent-soft); color: var(--doxa-accent-deep); border-color: var(--doxa-accent-border); }
 .doxa-badge.role.public { background: var(--doxa-bg); color: var(--doxa-muted); border-color: var(--doxa-border); }
 
-/* 컴팩트 검색 필터 칩 바 (절제된 모노크롬 헤어라인 + 활성 시 코발트) */
+/* 컴팩트 검색 필터 칩 바 */
 .doxa-filter-bar, .kk-filter-bar {
-    display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0 14px;
-    padding: 6px 10px; border-radius: 10px;
-    background: var(--doxa-surface); border: 1px solid var(--doxa-border);
+    display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0 16px;
+    padding: 8px 12px; border-radius: 12px;
+    background: var(--doxa-bg); border: 1px solid var(--doxa-border);
+    box-shadow: var(--doxa-shadow-sm);
 }
 .doxa-fchip {
-    display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
     font-size: 12px; font-weight: 500;
-    background: var(--doxa-bg); color: var(--doxa-ink-2); border: 1px solid var(--doxa-border);
+    background: var(--doxa-surface); color: var(--doxa-ink-2); border: 1px solid var(--doxa-border);
 }
 .doxa-fchip.active {
     background: var(--doxa-accent-soft); color: var(--doxa-accent);
@@ -406,7 +750,8 @@ section[data-testid="stSidebar"] .st-key-logout button:hover {
 }
 .doxa-fchip.count {
     margin-left: auto;
-    background: var(--doxa-surface-hover); color: var(--doxa-ink);
+    font-family: var(--doxa-font-mono);
+    background: var(--doxa-surface-2); color: var(--doxa-ink);
     border-color: var(--doxa-border);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -414,25 +759,15 @@ section[data-testid="stSidebar"] .st-key-logout button:hover {
 
 /* 검색 결과 헤더 메타 & 스코어 칩 */
 .doxa-hit-head {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;
 }
-.doxa-hit-fn { font-size: 14.5px; font-weight: 650; color: var(--doxa-ink); }
+.doxa-hit-fn { font-size: 15px; font-weight: 700; color: var(--doxa-ink); letter-spacing: -0.015em; }
 .doxa-hit-score {
-    font-size: 11.5px; font-weight: 600; color: var(--doxa-muted);
-    background: var(--doxa-surface); border: 1px solid var(--doxa-border);
-    padding: 1px 7px; border-radius: 999px; font-variant-numeric: tabular-nums;
+    font-family: var(--doxa-font-mono);
+    font-size: 11px; font-weight: 600; color: var(--doxa-accent-deep);
+    background: var(--doxa-accent-soft); border: 1px solid var(--doxa-accent-border);
+    padding: 2px 8px; border-radius: 999px; font-variant-numeric: tabular-nums;
 }
-
-/* 사이드바 브랜드 헤더 */
-.doxa-brand { padding: 2px 0 10px; }
-.doxa-brand-title {
-    font-size: 20px; font-weight: 800; color: var(--doxa-ink);
-    letter-spacing: -0.03em; display: flex; align-items: center; gap: 8px;
-}
-.doxa-brand-dot {
-    width: 8px; height: 8px; border-radius: 50%; background: var(--doxa-accent); display: inline-block;
-}
-.doxa-brand-sub { font-size: 12px; color: var(--doxa-muted); margin-top: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
@@ -470,9 +805,10 @@ def _require_login() -> None:
     with center:
         st.markdown(
             '<div class="doxa-login-head">'
-            '<div class="doxa-login-mark">D</div>'
-            '<div class="doxa-login-title">DoXA 로그인</div>'
-            '<div class="doxa-login-sub">Enterprise Knowledge Search · 사내 문서 검색 시스템</div>'
+            '<div class="doxa-login-mark">DX</div>'
+            '<div><span class="doxa-login-kicker">Enterprise Knowledge Search</span></div>'
+            '<div class="doxa-login-title">DoXA 워크스페이스 로그인</div>'
+            '<div class="doxa-login-sub">하이브리드 RAG · 인용 검증 · 사내 지식 검색 포털</div>'
             "</div>",
             unsafe_allow_html=True,
         )
@@ -482,6 +818,10 @@ def _require_login() -> None:
                 pw = st.text_input("비밀번호", type="password", placeholder="비밀번호를 입력하세요")
                 ok = st.form_submit_button("로그인", type="primary", use_container_width=True)
         st.markdown(
+            '<div class="doxa-login-hint">'
+            "<span>로컬 데모 계정</span>"
+            "<code>admin / doxa1234</code>"
+            "</div>"
             '<div class="doxa-login-foot">🔒 RBAC · JWT 기반 사내 지식 검색 접근 제어</div>',
             unsafe_allow_html=True,
         )
@@ -869,70 +1209,72 @@ def _fmt_date(ts: datetime) -> str:
 
 
 _CHAT_STYLE = """<style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;height:100%;}
-body{display:flex;flex-direction:column;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Pretendard','Malgun Gothic',sans-serif;background:#F8FAFC;color:#0F172A;}
-.kk-hd{background:#FFFFFF;color:#0F172A;font-weight:700;padding:12px 15px;display:flex;align-items:center;gap:8px;font-size:14px;border-bottom:1px solid #E2E8F0;letter-spacing:-0.015em;}
-.kk-dot{width:7px;height:7px;border-radius:50%;background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,.16);}
+body{display:flex;flex-direction:column;font-family:'Pretendard Variable','Pretendard','Inter',-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;background:#F6F8FC;color:#0F172A;-webkit-font-smoothing:antialiased;}
+.kk-hd{background:#FFFFFF;color:#0F172A;font-weight:700;padding:13px 16px;display:flex;align-items:center;gap:9px;font-size:14px;border-bottom:1px solid #E2E8F0;letter-spacing:-0.02em;box-shadow:0 1px 2px rgba(15,23,42,.03);}
+.kk-dot{width:8px;height:8px;border-radius:50%;background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,.18);}
 .kk-notice{background:#F8FAFC;color:#64748B;font-size:11px;text-align:center;padding:6px 10px;border-bottom:1px solid #E2E8F0;}
-.kk-msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px;}
+.kk-msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:11px;}
 .kk-row{display:flex;align-items:flex-start;gap:8px;}
 .kk-row.me{flex-direction:row-reverse;}
-.kk-av{width:28px;height:28px;flex:0 0 28px;border-radius:8px;background:#FFFFFF;border:1px solid #E2E8F0;display:grid;place-items:center;font-size:14px;}
-.kk-bub{max-width:78%;padding:10px 13px;border-radius:12px;font-size:13.5px;line-height:1.55;word-break:break-word;color:#0F172A;}
-.kk-bub.bot{background:#FFFFFF;border:1px solid #E2E8F0;border-top-left-radius:4px;}
-.kk-bub.me{background:#0F172A;color:#FFFFFF;border-top-right-radius:4px;}
+.kk-av{width:28px;height:28px;flex:0 0 28px;border-radius:9px;background:linear-gradient(135deg,#EFF6FF 0%,#DBEAFE 100%);border:1px solid #BFDBFE;display:grid;place-items:center;font-size:14px;}
+.kk-bub{max-width:82%;padding:10px 13px;border-radius:14px;font-size:13.5px;line-height:1.58;word-break:break-word;color:#0F172A;}
+.kk-bub.bot{background:#FFFFFF;border:1px solid #E2E8F0;border-top-left-radius:4px;box-shadow:0 1px 3px rgba(15,23,42,.04);}
+.kk-bub.me{background:linear-gradient(135deg,#2563EB 0%,#1D4ED8 100%);color:#FFFFFF;border-top-right-radius:4px;box-shadow:0 2px 8px rgba(37,99,235,.22);}
 .kk-typing{color:#64748B;letter-spacing:3px;}
 .kk-date{align-self:center;background:#FFFFFF;color:#64748B;border:1px solid #E2E8F0;font-size:11px;font-weight:500;border-radius:999px;padding:2px 10px;margin:4px auto;}
-.kk-time{align-self:flex-end;font-size:10px;color:#94A3B8;margin:0 2px 3px;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.kk-src{margin-top:8px;font-size:12px;}
-.kk-src>summary{cursor:pointer;color:#475569;font-weight:600;font-size:11.5px;padding:2px 0;}
+.kk-time{align-self:flex-end;font-family:'JetBrains Mono',monospace;font-size:10px;color:#94A3B8;margin:0 2px 3px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.kk-src{margin-top:9px;font-size:12px;}
+.kk-src>summary{cursor:pointer;color:#475569;font-weight:600;font-size:11.5px;padding:3px 0;}
 .kk-src>summary:hover{color:#2563EB;}
 .kk-si{margin-top:4px;color:#334155;font-size:11.5px;}
 .kk-si b{color:#0F172A;}
 /* Perplexity 스타일 인라인 인용 숫자 배지 */
-.kk-cite,.kk-cite-link{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;font-weight:600;font-size:10.5px;line-height:1;margin:0 2px;vertical-align:middle;text-decoration:none;cursor:pointer;font-variant-numeric:tabular-nums;transition:background-color .15s ease,border-color .15s ease,color .15s ease;}
-.kk-cite:hover,.kk-cite-link:hover{background:#EFF6FF;border-color:#93C5FD;color:#2563EB;}
+.kk-cite,.kk-cite-link{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:10.5px;line-height:1;margin:0 2px;vertical-align:middle;text-decoration:none;cursor:pointer;font-variant-numeric:tabular-nums;transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .12s ease;}
+.kk-cite:hover,.kk-cite-link:hover{background:#2563EB;border-color:#2563EB;color:#FFFFFF;transform:translateY(-1px);}
 /* 인용 점프 칩 바 */
-.kk-cite-jumpbar{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;}
-.kk-cite-chip{display:inline-flex;align-items:center;gap:5px;height:auto;padding:3px 8px 3px 4px;border-radius:999px;font-size:11px;font-weight:500;background:#FFFFFF;color:#334155;border:1px solid #E2E8F0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.kk-cite-chip .kk-cite-num{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:999px;background:#F1F5F9;color:#475569;font-size:10px;font-weight:700;flex:0 0 16px;font-variant-numeric:tabular-nums;}
+.kk-cite-jumpbar{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;}
+.kk-cite-chip{display:inline-flex;align-items:center;gap:5px;height:auto;padding:3px 9px 3px 4px;border-radius:999px;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:11px;font-weight:500;background:#FFFFFF;color:#334155;border:1px solid #E2E8F0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 1px 2px rgba(15,23,42,.03);}
+.kk-cite-chip .kk-cite-num{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:999px;background:#F1F5F9;color:#475569;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;flex:0 0 16px;font-variant-numeric:tabular-nums;}
 .kk-cite-chip .kk-cite-chip-fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.kk-cite-chip.cited{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE;}
+.kk-cite-chip.cited{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE;font-weight:600;}
 .kk-cite-chip.cited .kk-cite-num{background:#2563EB;color:#FFFFFF;}
-.kk-cite-chip:hover{background:#EFF6FF;border-color:#93C5FD;color:#2563EB;}
+.kk-cite-chip:hover{background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;transform:none;}
 .kk-cite-chip:hover .kk-cite-num{background:#2563EB;color:#FFFFFF;}
 /* 근거 카드 */
 .kk-cite-list{display:flex;flex-direction:column;gap:6px;margin-top:6px;}
-.kk-cite-card{border:1px solid #E2E8F0;border-radius:10px;background:#FFFFFF;padding:6px 9px;transition:box-shadow .18s ease,border-color .18s ease,background-color .18s ease;}
-.kk-cite-card.cited{background:#F8FAFC;border-color:#CBD5E1;border-left:2px solid #2563EB;}
-.kk-cite-card.active{border-color:#2563EB;background:#EFF6FF;box-shadow:0 0 0 2px rgba(37,99,235,.18);}
-.kk-cite-card.flash{box-shadow:0 0 0 3px rgba(37,99,235,.35);}
+.kk-cite-card{border:1px solid #E2E8F0;border-radius:11px;background:#FFFFFF;padding:7px 10px;transition:box-shadow .18s ease,border-color .18s ease,background-color .18s ease;}
+.kk-cite-card.cited{background:#F8FAFC;border-color:#CBD5E1;border-left:3px solid #2563EB;}
+.kk-cite-card.active{border-color:#2563EB;background:#EFF6FF;box-shadow:0 0 0 2px rgba(37,99,235,.16);}
+.kk-cite-card.flash{box-shadow:0 0 0 3px rgba(37,99,235,.32);}
 .kk-cite-card summary{cursor:pointer;display:flex;align-items:center;gap:5px;flex-wrap:wrap;list-style:none;font-size:11.5px;color:#0F172A;}
 .kk-cite-card summary::-webkit-details-marker{display:none;}
 .kk-cite-card summary .kk-cite-num{min-width:18px;height:18px;margin:0;}
 .kk-cite-fn{font-weight:600;color:#0F172A;word-break:break-all;}
-.kk-score{margin-left:auto;font-size:10.5px;color:#64748B;background:#F1F5F9;border:1px solid #E2E8F0;padding:1px 6px;border-radius:999px;font-variant-numeric:tabular-nums;}
-.kk-cited-tag{font-size:10px;font-weight:600;color:#2563EB;background:#EFF6FF;border:1px solid #BFDBFE;padding:1px 6px;border-radius:999px;}
-.kk-cite-body{margin-top:6px;padding-top:6px;border-top:1px solid #E2E8F0;font-size:11.5px;line-height:1.5;color:#334155;}
+.kk-score{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;color:#475569;background:#F1F5F9;border:1px solid #E2E8F0;padding:1px 7px;border-radius:999px;font-variant-numeric:tabular-nums;}
+.kk-cited-tag{font-size:10px;font-weight:600;color:#1D4ED8;background:#EFF6FF;border:1px solid #BFDBFE;padding:1px 6px;border-radius:999px;}
+.kk-cite-body{margin-top:6px;padding-top:6px;border-top:1px solid #E2E8F0;font-size:11.5px;line-height:1.55;color:#334155;}
 .kk-cite-meta{font-size:10.5px;color:#64748B;margin-bottom:4px;font-weight:500;}
 .kk-cite-snip{white-space:pre-wrap;word-break:break-word;}
-.kk-cite-snip mark,.kk-verify-excerpt mark{background:#DBEAFE;color:#0F172A;padding:0 2px;border-radius:2px;font-weight:600;}
-/* 원문 근거 하이라이트 검증 패널 */
-.kk-verify-wrap{margin-top:8px;}
-.kk-verify-panel{display:none;border:1px solid #BFDBFE;border-radius:10px;background:#F8FAFC;padding:9px 10px;}
-.kk-verify-panel.active{display:block;box-shadow:0 1px 4px rgba(37,99,235,.08);}
-.kk-verify-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;}
-.kk-verify-title{font-size:11px;font-weight:700;color:#1D4ED8;letter-spacing:-0.01em;}
-.kk-verify-file{font-size:11.5px;font-weight:600;color:#0F172A;word-break:break-all;margin-bottom:5px;}
-.kk-verify-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:6px;}
-.kk-verify-conn{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:600;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;}
+.kk-cite-snip mark,.kk-verify-excerpt mark{background:linear-gradient(180deg,rgba(219,234,254,.9) 0%,rgba(191,219,254,1) 100%);color:#0F172A;padding:1px 3px;border-radius:3px;font-weight:600;}
+/* 원문 근거 하이라이트 검증 패널 (Fancy Enterprise Inspector) */
+.kk-verify-wrap{margin-top:10px;}
+.kk-verify-panel{display:none;border:1px solid #BFDBFE;border-top:3px solid #2563EB;border-radius:12px;background:linear-gradient(180deg,#F8FBFF 0%,#F8FAFC 100%);padding:10px 11px;}
+.kk-verify-panel.active{display:block;box-shadow:0 4px 14px rgba(37,99,235,.09);}
+.kk-verify-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(191,219,254,.65);}
+.kk-verify-title{font-size:11px;font-weight:700;color:#1E40AF;letter-spacing:-0.01em;}
+.kk-verify-file{font-size:12px;font-weight:700;color:#0F172A;word-break:break-all;margin-bottom:6px;}
+.kk-verify-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:7px;}
+.kk-verify-conn{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;}
 .kk-verify-meta .doxa-badges{display:inline-flex;gap:4px;flex-wrap:wrap;margin:0;}
-.kk-verify-meta .doxa-badge{font-size:10.5px;padding:1px 6px;border-radius:999px;background:#FFFFFF;border:1px solid #CBD5E1;color:#334155;}
-.kk-verify-terms{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:10.5px;color:#475569;margin-bottom:6px;}
-.kk-verify-term{background:#DBEAFE;color:#1E3A8A;border-radius:4px;padding:1px 5px;font-weight:600;font-size:10.5px;}
-.kk-verify-excerpt{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:7px 9px;font-size:11.5px;line-height:1.55;color:#334155;white-space:pre-wrap;word-break:break-word;}
-.kk-rewrite-badge{display:inline-block;margin-bottom:6px;padding:2px 7px;border-radius:6px;background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8;font-size:10.5px;font-weight:500;}
+.kk-verify-meta .doxa-badge{font-size:10.5px;padding:1px 7px;border-radius:999px;background:#FFFFFF;border:1px solid #CBD5E1;color:#334155;}
+.kk-verify-terms{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:10.5px;color:#475569;margin-bottom:7px;font-weight:500;}
+.kk-verify-term{font-family:'JetBrains Mono',monospace;background:#DBEAFE;color:#1E3A8A;border:1px solid #BFDBFE;border-radius:5px;padding:1px 6px;font-weight:600;font-size:10px;}
+.kk-verify-excerpt{background:#FFFFFF;border:1px solid #E2E8F0;border-left:2.5px solid #2563EB;border-radius:9px;padding:8px 10px;font-size:11.5px;line-height:1.6;color:#334155;white-space:pre-wrap;word-break:break-word;box-shadow:inset 0 1px 2px rgba(15,23,42,.02);}
+.kk-rewrite-badge{display:inline-block;margin-bottom:6px;padding:3px 8px;border-radius:7px;background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8;font-size:10.5px;font-weight:600;}
 .kk-msgs::-webkit-scrollbar{width:6px;}
 .kk-msgs::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:4px;}
 </style>"""
@@ -1052,10 +1394,14 @@ def build_chat_html(history: list[dict], pending: str | None) -> str:
 
 # ─────────────────────────── 사이드바 (텍스트 클릭 메뉴) ───────────────────────────
 st.sidebar.markdown(
-    '<div class="doxa-brand">'
-    '<div class="doxa-brand-title"><span class="doxa-brand-dot"></span>DoXA</div>'
+    '<div class="doxa-brand-card">'
+    '<div class="doxa-brand-monogram">DX</div>'
+    '<div class="doxa-brand-meta">'
+    '<div class="doxa-brand-title">DoXA <span class="doxa-brand-pill">PRO</span></div>'
     '<div class="doxa-brand-sub">Enterprise Knowledge Search</div>'
-    "</div>",
+    "</div>"
+    "</div>"
+    '<div class="doxa-nav-label">Workspace</div>',
     unsafe_allow_html=True,
 )
 for key, label in PAGES.items():
@@ -1070,12 +1416,21 @@ for key, label in PAGES.items():
         st.session_state.preview = None
         st.rerun()
 st.sidebar.divider()
-_cur_user = st.session_state.get("auth_user", "guest")
+_cur_user = html.escape(str(st.session_state.get("auth_user", "guest")))
 _cur_roles = st.session_state.get("auth_roles", ["public"])
-st.sidebar.markdown(
-    f"👤 **{_cur_user}** · " + " ".join(f"`{r}`" for r in _cur_roles)
+_roles_html = "".join(
+    f'<span class="doxa-sidebar-role">{html.escape(str(r))}</span>' for r in _cur_roles
 )
-st.sidebar.caption(f"API: {API}")
+st.sidebar.markdown(
+    '<div class="doxa-sidebar-status">'
+    '<div class="doxa-sidebar-status-head">'
+    f'<div class="doxa-sidebar-user"><span class="doxa-sidebar-dot"></span>{_cur_user}</div>'
+    "</div>"
+    f'<div class="doxa-sidebar-roles">{_roles_html}</div>'
+    f'<div class="doxa-sidebar-api">API · {html.escape(str(API))}</div>'
+    "</div>",
+    unsafe_allow_html=True,
+)
 if st.session_state.get("authed") and st.sidebar.button(
     "🚪 로그아웃", key="logout", use_container_width=True
 ):
