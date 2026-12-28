@@ -1,7 +1,7 @@
 # 🔎 DoXA — Enterprise AI Search
 
 [![CI](https://github.com/rena-data/search-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/rena-data/search-ai/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/)
 
 사내 문서(PDF · Word · PPT · Excel · CSV · Markdown · HWP · Jupyter · TXT · 이미지)를 **폴더 색인 또는 업로드**하면
