@@ -166,7 +166,8 @@ mark, .doxa-snippet-body mark {
 
 /* 기본 버튼 (Cobalt Blue Gradient Primary + Crisp Elevated Secondary) */
 .stApp button[kind="primary"],
-.stApp [data-testid="stFormSubmitButton"] button[kind="primary"] {
+.stApp [data-testid="stFormSubmitButton"] button[kind="primary"],
+.stApp [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"] {
     background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
     color: #FFFFFF !important;
     border: 1px solid rgba(29, 78, 216, 0.85) !important;
@@ -175,6 +176,11 @@ mark, .doxa-snippet-body mark {
     letter-spacing: -0.01em;
     box-shadow: 0 1px 2px rgba(29, 78, 216, 0.22), 0 4px 12px rgba(37, 99, 235, 0.20) !important;
     transition: transform .15s ease, box-shadow .15s ease, filter .15s ease !important;
+}
+.stApp button[kind="primary"] *,
+.stApp [data-testid="stFormSubmitButton"] button[kind="primary"] *,
+.stApp [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"] * {
+    color: #FFFFFF !important;
 }
 .stApp button[kind="primary"]:hover,
 .stApp [data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
@@ -358,6 +364,9 @@ section[data-testid="stSidebar"] button[kind="primary"] {
     font-weight: 700 !important;
     box-shadow: 0 1px 2px rgba(37, 99, 235, 0.08) !important;
 }
+section[data-testid="stSidebar"] button[kind="primary"] * {
+    color: var(--doxa-accent-hover) !important;
+}
 section[data-testid="stSidebar"] button[kind="primary"]:hover {
     background: linear-gradient(90deg, #DBEAFE 0%, #EFF6FF 100%) !important;
     border-color: #93C5FD !important;
@@ -457,7 +466,10 @@ section[data-testid="stSidebar"] .st-key-logout button:hover {
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: #94A3B8;
-    padding: 4px 6px 2px;
+    padding: 8px 6px 10px;
+    margin-bottom: 4px;
+    display: block;
+    line-height: 1.4;
 }
 .doxa-sidebar-status {
     margin-top: 6px;
