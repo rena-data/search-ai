@@ -25,6 +25,13 @@ import requests
 import streamlit as st
 import streamlit.components.v1 as components
 
+from doxa.eval_history import (
+    LATENCY_SLA_MS,
+    compute_regression_deltas,
+    eval_history_changelog_rows,
+    load_eval_history,
+)
+
 try:
     from ui.helpers import (
         ALL_DEPARTMENTS,
@@ -702,6 +709,33 @@ section[data-testid="stSidebar"] .st-key-logout button:hover {
     font-weight: 500;
     margin-top: 4px;
 }
+.kpi .delta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: var(--doxa-font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.kpi .delta.pos {
+    background: #ECFDF5;
+    color: #047857;
+    border: 1px solid #A7F3D0;
+}
+.kpi .delta.neg {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+}
+.kpi .delta.neutral {
+    background: #F1F5F9;
+    color: #475569;
+    border: 1px solid #E2E8F0;
+}
 
 /* 스크롤바 */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -1061,6 +1095,152 @@ def _render_benchmark_tab() -> None:
             )
 
     st.info(f"💡 **Latency vs Recall 요약:** {tradeoff['summary_text']}")
+    st.divider()
+    _render_eval_regression_history()
+
+
+def _delta_badge_class(delta: float) -> str:
+    if delta > 0:
+        return "pos"
+    if delta < 0:
+        return "neg"
+    return "neutral"
+
+
+def _render_eval_regression_history() -> None:
+    """스프린트별 검색 품질 회귀 히스토리 (Eval Regression Timeline) 섹션."""
+    history, history_source = load_eval_history()
+    reg = compute_regression_deltas(history, sla_p95_ms=LATENCY_SLA_MS)
+
+    st.subheader("📈 스프린트별 검색 품질 회귀 히스토리 (Eval Regression Timeline)")
+    st.caption(
+        f"데이터 출처: `{history_source}` · 총 {reg['count']}개 스프린트 "
+        f"({reg['baseline_sprint']} → {reg['latest_sprint']}) · P95 SLA 기준 {LATENCY_SLA_MS:.0f}ms"
+    )
+
+    if not history:
+        st.info("기록된 평가 회귀 히스토리가 없습니다.")
+        return
+
+    latest = reg["latest"]
+    deltas = reg["deltas"]
+    rec3_d = deltas["recall@3"]
+    mrr5_d = deltas["mrr@5"]
+    ndcg5_d = deltas["ndcg@5"]
+    p95_d = deltas["p95_ms"]
+    p95_cls = "pos" if reg["within_sla"] else "neg"
+    sla_tag = "SLA 준수" if reg["within_sla"] else "SLA 초과"
+
+    st.markdown(
+        '<div class="kpi-row">'
+        f'<div class="kpi"><div class="ic">🎯</div><div class="num">{latest["recall@3"]:.4f}</div>'
+        f'<div class="lbl">Recall@3 ({html.escape(reg["latest_sprint"])})</div>'
+        f'<div class="delta {_delta_badge_class(rec3_d)}">{rec3_d:+.4f} vs {html.escape(reg["baseline_sprint"])}</div></div>'
+        f'<div class="kpi"><div class="ic">🏆</div><div class="num">{latest["mrr@5"]:.4f}</div>'
+        f'<div class="lbl">MRR@5 ({html.escape(reg["latest_sprint"])})</div>'
+        f'<div class="delta {_delta_badge_class(mrr5_d)}">{mrr5_d:+.4f} vs {html.escape(reg["baseline_sprint"])}</div></div>'
+        f'<div class="kpi"><div class="ic">📐</div><div class="num">{latest["ndcg@5"]:.4f}</div>'
+        f'<div class="lbl">NDCG@5 ({html.escape(reg["latest_sprint"])})</div>'
+        f'<div class="delta {_delta_badge_class(ndcg5_d)}">{ndcg5_d:+.4f} vs {html.escape(reg["baseline_sprint"])}</div></div>'
+        f'<div class="kpi"><div class="ic">⚡</div><div class="num">{latest["p95_ms"]:.1f}ms</div>'
+        f'<div class="lbl">P95 Latency ({html.escape(reg["latest_sprint"])})</div>'
+        f'<div class="delta {p95_cls}">{p95_d:+.1f}ms · {sla_tag}</div></div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    if reg["has_regression"]:
+        st.warning("⚠️ 회귀 감지: " + " · ".join(reg["regression_alerts"]))
+
+    sprint_order = [item["sprint"] for item in history]
+    quality_rows: list[dict[str, object]] = []
+    for item in history:
+        quality_rows.append(
+            {"sprint": item["sprint"], "metric": "Recall@3", "score": item["recall@3"], "title": item["title"]}
+        )
+        quality_rows.append(
+            {"sprint": item["sprint"], "metric": "MRR@5", "score": item["mrr@5"], "title": item["title"]}
+        )
+    quality_df = pd.DataFrame(quality_rows)
+    latency_df = pd.DataFrame(history)
+
+    q_col, l_col = st.columns([1, 1])
+    with q_col:
+        st.markdown("**검색 품질 추이 (Recall@3 & MRR@5)**")
+        with st.container(border=True):
+            quality_chart = (
+                alt.Chart(quality_df)
+                .mark_line(strokeWidth=2.6, point={"filled": True, "size": 68})
+                .encode(
+                    x=alt.X(
+                        "sprint:O",
+                        sort=sprint_order,
+                        title="Sprint",
+                        axis=alt.Axis(labelAngle=0, labelColor="#64748B", titleColor="#475569"),
+                    ),
+                    y=alt.Y(
+                        "score:Q",
+                        title="Score",
+                        scale=alt.Scale(domain=[0.90, 1.01]),
+                        axis=alt.Axis(gridColor="#F1F5F9", labelColor="#64748B", titleColor="#475569"),
+                    ),
+                    color=alt.Color(
+                        "metric:N",
+                        scale=alt.Scale(domain=["Recall@3", "MRR@5"], range=["#2563EB", "#10B981"]),
+                        legend=alt.Legend(title="지표", orient="top", labelColor="#334155", titleColor="#0F172A"),
+                    ),
+                    tooltip=["sprint", "metric", alt.Tooltip("score:Q", format=".4f"), "title"],
+                )
+                .properties(height=270)
+                .configure_view(strokeWidth=0)
+            )
+            st.altair_chart(quality_chart, use_container_width=True)
+
+    with l_col:
+        st.markdown(f"**P95 응답 지연 추이 (SLA {LATENCY_SLA_MS:.0f}ms 기준선)**")
+        with st.container(border=True):
+            lat_line = (
+                alt.Chart(latency_df)
+                .mark_area(
+                    color="#2563EB",
+                    opacity=0.10,
+                    line={"color": "#0F172A", "strokeWidth": 2.4},
+                    point={"color": "#2563EB", "filled": True, "size": 72},
+                )
+                .encode(
+                    x=alt.X(
+                        "sprint:O",
+                        sort=sprint_order,
+                        title="Sprint",
+                        axis=alt.Axis(labelAngle=0, labelColor="#64748B", titleColor="#475569"),
+                    ),
+                    y=alt.Y(
+                        "p95_ms:Q",
+                        title="P95 Latency (ms)",
+                        axis=alt.Axis(gridColor="#F1F5F9", labelColor="#64748B", titleColor="#475569"),
+                    ),
+                    tooltip=["sprint", "mode", alt.Tooltip("p95_ms:Q", format=".1f"), "title"],
+                )
+            )
+            sla_df = pd.DataFrame([{"sla_ms": LATENCY_SLA_MS, "label": f"SLA {LATENCY_SLA_MS:.0f}ms"}])
+            sla_rule = (
+                alt.Chart(sla_df)
+                .mark_rule(color="#10B981", strokeDash=[6, 4], strokeWidth=2.0)
+                .encode(y="sla_ms:Q")
+            )
+            sla_text = (
+                alt.Chart(sla_df)
+                .mark_text(align="right", dx=-6, dy=-8, fontSize=11, fontWeight=700, color="#10B981")
+                .encode(x=alt.value("width"), y="sla_ms:Q", text="label:N")
+            )
+            st.altair_chart(
+                (lat_line + sla_rule + sla_text).properties(height=270).configure_view(strokeWidth=0),
+                use_container_width=True,
+            )
+
+    st.markdown("**스프린트별 변경 이력 (Sprint Changelog)**")
+    changelog_df = pd.DataFrame(eval_history_changelog_rows(history, sla_p95_ms=LATENCY_SLA_MS))
+    st.dataframe(changelog_df, use_container_width=True, hide_index=True)
 
 
 def _render_dashboard() -> None:
